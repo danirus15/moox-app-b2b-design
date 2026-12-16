@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ChevronRightIcon } from "@/components/icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { KLIEN, splitKlien, withKlien, type ClientId } from "@/lib/klien";
 
 type Page = { href: string; label: string };
@@ -136,16 +136,18 @@ const sectionsFor = (slug: string, client: ClientId): Category[] =>
     })),
   }));
 
-const heading = "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors";
-
 export default function PageNav() {
   const pathname = usePathname();
   const qs = useSearchParams().toString();
   const current = qs ? `${pathname}?${qs}` : pathname;
   const { slug: activeSlug } = splitKlien(pathname);
 
-  // Hanya klien yang sedang dibuka yang menampilkan daftar halamannya; klik lagi untuk menutup.
-  const [collapsed, setCollapsed] = useState(false);
+  const activeKlien = listedKlien.find((k) => k.slug === activeSlug);
+
+  // Sidebar berisi daftar halaman klien yang sedang dibuka. Tombol kembali menampilkan daftar kategori
+  // tanpa pindah halaman; begitu klien lain dibuka, slug berubah dan daftar halamannya langsung tampil.
+  const [menuAt, setMenuAt] = useState<string | null>(null);
+  const klien = activeKlien && menuAt !== activeKlien.slug ? activeKlien : undefined;
   const [alt, setAlt] = useState<Alt>("alt1");
 
   return (
@@ -177,69 +179,65 @@ export default function PageNav() {
         <p className="rounded-xl border border-dashed border-black/15 px-3 py-6 text-center text-xs text-neutral-400 dark:border-white/15">
           No pages in {altLabels[alt]} yet.
         </p>
+      ) : klien ? (
+        // data-client: warna mengikuti tema klien
+        <nav key={klien.slug} aria-label={`Halaman ${klien.label}`} data-client={klien.client} className="flex min-h-0 flex-1 flex-col">
+          <button
+            type="button"
+            aria-label="Kembali ke kategori klien"
+            onClick={() => setMenuAt(klien.slug)}
+            className="flex w-full shrink-0 items-center gap-2 rounded-xl bg-[var(--acc)] px-2.5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            <ChevronLeftIcon className="h-4 w-4" />
+            {klien.label}
+          </button>
+          <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+            {sectionsFor(klien.slug, klien.client).map((section) => (
+              <div key={section.title}>
+                <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-neutral-500">{section.title}</p>
+                <div className="flex flex-col gap-0.5">
+                  {section.pages.map((p) => (
+                    <Link
+                      key={p.href}
+                      href={p.href}
+                      aria-current={p.href === current ? "page" : undefined}
+                      className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                        p.href === current
+                          ? "bg-[var(--tint)] text-[var(--acc)] dark:bg-[var(--acc)] dark:text-white"
+                          : "text-neutral-700 hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10"
+                      }`}
+                    >
+                      {p.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </nav>
       ) : (
-        <nav aria-label="Jenis klien" className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <nav aria-label="Jenis klien" className="flex flex-col gap-1.5">
           {listedKlien.map((k) => {
             const active = k.slug === activeSlug;
-            const isOpen = active && !collapsed;
-            const label = (
-              <>
+            return (
+              <Link
+                key={k.slug}
+                data-client={k.client}
+                // Klien yang sedang dibuka: cukup tampilkan lagi daftar halamannya, tanpa pindah halaman
+                href={active ? current : `/${k.slug}/moox/device`}
+                onClick={() => active && setMenuAt(null)}
+                className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                  active
+                    ? "bg-[var(--acc)] text-white"
+                    : "text-neutral-700 hover:bg-black/5 dark:text-neutral-200 dark:hover:bg-white/10"
+                }`}
+              >
                 <span className="flex items-center gap-2.5">
                   <span className={`h-2.5 w-2.5 rounded-full ${active ? "bg-white" : "bg-[var(--acc)]"}`} />
                   {k.label}
                 </span>
-                <ChevronRightIcon className={`h-4 w-4 transition-transform ${isOpen ? "rotate-90" : ""}`} />
-              </>
-            );
-            return (
-              // data-client: warna kategori mengikuti tema kliennya.
-              // Hanya daftar halaman yang bisa digulir, jadi keempat kategori selalu terlihat.
-              <div key={k.slug} data-client={k.client} className={isOpen ? "flex min-h-0 flex-col" : "shrink-0"}>
-                {active ? (
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setCollapsed(isOpen)}
-                    className={`${heading} shrink-0 bg-[var(--acc)] text-white`}
-                  >
-                    {label}
-                  </button>
-                ) : (
-                  <Link
-                    href={`/${k.slug}/moox/device`}
-                    onClick={() => setCollapsed(false)}
-                    className={`${heading} text-neutral-700 hover:bg-black/5 dark:text-neutral-200 dark:hover:bg-white/10`}
-                  >
-                    {label}
-                  </Link>
-                )}
-
-                {isOpen && (
-                  <div className="mb-2 ml-3 mt-2 flex min-h-0 flex-col gap-3 overflow-y-auto border-l border-black/10 pl-2 dark:border-white/10">
-                    {sectionsFor(k.slug, k.client).map((section) => (
-                      <div key={section.title}>
-                        <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-neutral-500">{section.title}</p>
-                        <div className="flex flex-col gap-0.5">
-                          {section.pages.map((p) => (
-                            <Link
-                              key={p.href}
-                              href={p.href}
-                              aria-current={p.href === current ? "page" : undefined}
-                              className={`rounded-lg px-2 py-1.5 text-sm font-medium transition-colors ${
-                                p.href === current
-                                  ? "bg-[var(--tint)] text-[var(--acc)] dark:bg-[var(--acc)] dark:text-white"
-                                  : "text-neutral-700 hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10"
-                              }`}
-                            >
-                              {p.label}
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                <ChevronRightIcon className="h-4 w-4" />
+              </Link>
             );
           })}
         </nav>
