@@ -1,0 +1,293 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: `dark:` applies when .dark is on an ancestor */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+
+  /* MOO brand palette */
+  --color-navy: #1c2b4b;
+  --color-navy-deep: #16203f;
+  --color-teal: #7bcfc8;
+  --color-teal-soft: #9ad9d2;
+  --color-mint: #eef9f7;
+  --color-amber: #f5a623;
+
+  /* Semantic theme tokens — resolved per theme via the vars below */
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-chip: var(--chip);
+}
+
+:root {
+  --page: #f3f4f6;
+  --card: #ffffff;
+  --ink: #1c2b4b;
+  --line: #f0f1f3;
+  --chip: #f4f4f5;
+}
+
+.dark {
+  --page: #0b0f17;
+  --card: #161a22;
+  --ink: #e8edf5;
+  --line: #262c38;
+  --chip: #232936;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Poppins (next/font) as the root font for the whole app */
+html {
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Form controls don't inherit font-family by default — force Poppins everywhere */
+input,
+button,
+textarea,
+select {
+  font-family: inherit;
+}
+
+/* Hide scrollbar inside the device screen */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Bottom-sheet slide-up */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.animate-sheet-up {
+  animation: sheet-up 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Backdrop fade-in (bottom sheets) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+/* Searching — radar rings breathing scale-up */
+@keyframes radar {
+  0%,
+  100% {
+    transform: scale(0.72);
+    opacity: 0.12;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+}
+.animate-radar {
+  animation: radar 2.4s ease-in-out infinite;
+}
+
+/* Splash — MOO logo pulses exactly twice before the Moox logo takes over */
+.animate-splash-pulse {
+  animation: icon-pulse 0.7s ease-in-out 2;
+}
+
+/* Searching — center icon pulse */
+@keyframes icon-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+.animate-icon-pulse {
+  animation: icon-pulse 1.6s ease-in-out infinite;
+}
+
+/* Searching — sonar ripples expanding outward (ref: pairing 5.2) */
+@keyframes mx-ripple {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 0.05;
+  }
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+.animate-mx-ripple {
+  animation: mx-ripple 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+/* Searching — breathing disc */
+@keyframes mx-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+.animate-mx-breathe {
+  animation: mx-breathe 2.4s ease-in-out infinite;
+}
+
+/* Ask MOO — "Listening" button shimmer, dark ↔ light flowing gradient */
+@keyframes gradient-shift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient-shift 2.2s ease-in-out infinite;
+}
+
+/* Voice input — equalizer bars */
+@keyframes wave {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.animate-wave {
+  animation: wave 0.9s ease-in-out infinite;
+  transform-origin: center;
+}
+
+/* Brand header backdrop: navy to cyan sweep at the top, fading into the light-blue page.
+   Used on sub-pages (back button + title). */
+.bg-brand-header {
+  --brand-fade: #cde8f8;
+  background-color: var(--brand-fade);
+  /* --brand-solid: where the fade starts; --brand-end: where it is fully faded */
+  background-image:
+    linear-gradient(180deg, transparent 0, transparent var(--brand-solid, 150px), var(--brand-fade) var(--brand-end, 310px)),
+    linear-gradient(115deg, #1c3a90 0%, #1b74bd 45%, #19c8de 100%);
+  background-size: 100% calc(var(--brand-end, 310px) + 10px), 100% calc(var(--brand-end, 310px) + 10px);
+  background-repeat: no-repeat;
+}
+.dark .bg-brand-header {
+  --brand-fade: var(--page);
+}
+
+/* Warna tema per klien demo. data-client dipasang oleh src/app/[klien]/layout.tsx sesuai URL; Janji Jiwa adalah default. */
+:root,
+[data-client="janjijiwa"] {
+  --acc: #e8585c;
+  --acc2: #f4a08f;
+  --acc-rgb: 232 88 92;
+  --glow-rgb: 232 88 92;
+  --pg: #fff6f4;
+  --pg2: #fff1ee;
+  --tint: #ffe6df;
+  --blob-a: #ffcbc2;
+  --blob-b: #ffe0d8;
+  --glow1: #94464b;
+  --glow2: #5e2b33;
+  --glow3: #2a1520;
+}
+[data-client="byd"] {
+  --acc: #111827;
+  --acc2: #4b5563;
+  --acc-rgb: 17 24 39;
+  --glow-rgb: 203 213 225;
+  --pg: #ffffff;
+  --pg2: #f8f9fb;
+  --tint: #eef1f5;
+  --blob-a: #e8ecf1;
+  --blob-b: #f3f5f8;
+  --glow1: #3c4658;
+  --glow2: #232b3a;
+  --glow3: #141a28;
+}
+
+/* Aksen hampir hitam tidak terlihat di dark mode, jadi dibuat lebih terang */
+.dark [data-client="byd"] {
+  --acc: #5b6b84;
+  --acc2: #8595ae;
+  --acc-rgb: 91 107 132;
+}
+
+/* Petugas lapangan (Protelindo): putih dengan aksen biru dari logonya */
+[data-client="protelindo"] {
+  --acc: #1450c8;
+  --acc2: #5b8def;
+  --acc-rgb: 20 80 200;
+  --glow-rgb: 20 80 200;
+  --pg: #ffffff;
+  --pg2: #f4f7fe;
+  --tint: #e6eefd;
+  --blob-a: #dbe6fc;
+  --blob-b: #edf3fe;
+  --glow1: #1f4a9c;
+  --glow2: #16336c;
+  --glow3: #0e1f45;
+}
+
+/* Ekspedisi: hijau toska */
+.dark [data-client="ekspedisi"] {
+  --acc: #139485;
+  --acc-rgb: 19 148 133;
+}
+[data-client="ekspedisi"] {
+  --acc: #0b7d73;
+  --acc2: #3fb8a6;
+  --acc-rgb: 11 125 115;
+  --glow-rgb: 11 125 115;
+  --pg: #f4fbf9;
+  --pg2: #ecf7f4;
+  --tint: #d9f1ec;
+  --blob-a: #bfe9e0;
+  --blob-b: #dcf4ef;
+  --glow1: #14655e;
+  --glow2: #0f423f;
+  --glow3: #0b2630;
+}
+
+/* Indomaret: dominan putih dengan aksen biru Indomaret */
+[data-client="indomaret"] {
+  --acc: #0a6ab3;
+  --acc2: #4f9bd8;
+  --acc-rgb: 10 106 179;
+  --glow-rgb: 10 106 179;
+  --pg: #ffffff;
+  --pg2: #f5f8fc;
+  --tint: #e8f1fa;
+  --blob-a: #e3eef9;
+  --blob-b: #f1f6fc;
+  --glow1: #155a92;
+  --glow2: #103c64;
+  --glow3: #0b2340;
+}
