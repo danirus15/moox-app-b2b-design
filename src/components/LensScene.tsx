@@ -1,0 +1,133 @@
+import type { Feature } from "@/data/roles";
+
+/**
+ * Ilustrasi pandangan lewat lensa untuk setiap skenario. Garis putih = benda di depan pengguna,
+ * warna `hl` = sorotan AI. Area gambar 360 x 300.
+ */
+const line = { fill: "none", stroke: "#fff", strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round" } as const;
+
+/** Kardus isometrik; (x, y) adalah pojok atas tengah. */
+function Box({ x, y, s = 1, children }: { x: number; y: number; s?: number; children?: React.ReactNode }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d="M0 0 60 26 0 52-60 26Z" fill="#c99a63" />
+      <path d="M-60 26 0 52V122L-60 94Z" fill="#b08148" />
+      <path d="M60 26 0 52V122L60 94Z" fill="#96693a" />
+      <path d="M-32 12 28 39V60L16 55V45L-44 18Z" fill="#e2c79b" opacity=".75" />
+      {children}
+    </g>
+  );
+}
+
+/** Label resi di sisi kiri kardus. */
+const Label = () => (
+  <g>
+    <path d="M-50 44-14 60V92L-50 76Z" fill="#fff" />
+    <path d="M-45 53-19 64.500M-45 59-28 66.500" stroke="#374151" strokeWidth="2.500" />
+    <path d="M-45 66v9M-41 68v9M-38 69v9M-33 71v9M-30 73v9M-25 75v9M-21 77v9" stroke="#111827" strokeWidth="1.800" />
+  </g>
+);
+
+function Tag({ x, y, hl, children, w = 64 }: { x: number; y: number; hl: string; children: React.ReactNode; w?: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x={-w / 2} y="-12" width={w} height="24" rx="12" fill={hl} />
+      <text textAnchor="middle" y="4.500" fontSize="12" fontWeight="700" fill="#06141b">{children}</text>
+    </g>
+  );
+}
+
+export default function LensScene({ scene, hl }: { scene: Feature["scene"]; hl: string }) {
+  const mark = { fill: "none", stroke: hl, strokeWidth: 3, strokeLinejoin: "round", strokeLinecap: "round" } as const;
+  return (
+    <svg viewBox="0 0 360 300" className="h-full w-full" aria-hidden="true" fontFamily="inherit">
+      {scene === "sorting" && (
+        <>
+          {/* tiga jalur konveyor, B disorot */}
+          <g {...line} opacity=".4">
+            <path d="M20 300 96 70h44L118 300M242 300 220 70h44l76 230" />
+          </g>
+          <path d="M122 300 150 70h60l28 230Z" fill={hl} opacity=".22" />
+          <path d="M122 300 150 70M238 300 210 70" {...mark} />
+          <path d="m168 106 12-12 12 12M166 130l14-14 14 14" {...mark} />
+          <text x="112" y="58" textAnchor="middle" fontSize="16" fontWeight="600" fill="#fff" opacity=".6">A</text>
+          <text x="248" y="58" textAnchor="middle" fontSize="16" fontWeight="600" fill="#fff" opacity=".6">C</text>
+          <Tag x={180} y={52} hl={hl} w={72}>Jalur B</Tag>
+          <Box x={180} y={158}><Label /></Box>
+        </>
+      )}
+      {scene === "verify" && (
+        <>
+          <path d="M30 262h300" {...line} opacity=".3" />
+          <Box x={180} y={84} s={1.45}><Label /></Box>
+          <path d="M100 152v-12h14M166 140h0M100 206v16h14M152 232h14v-14M152 148h14v12" {...mark} />
+          <path d="M96 186h74" {...mark} strokeWidth={2} opacity=".8" />
+          <Tag x={133} y={116} hl={hl} w={128}>Tidak di manifest</Tag>
+        </>
+      )}
+      {scene === "damage" && (
+        <>
+          <path d="M30 262h300" {...line} opacity=".3" />
+          <Box x={170} y={84} s={1.45}>
+            <Label />
+            {/* sudut penyok */}
+            <path d="M60 26 60 48 46 44 50 34 38 35Z" fill="#4f3316" />
+            <path d="m46 44-10 8M50 34l-14-4M46 44l2 14" stroke="#4f3316" strokeWidth="1.800" fill="none" />
+          </Box>
+          <circle cx="246" cy="136" r="32" {...mark} strokeDasharray="8 7" />
+          <Tag x={258} y={84} hl={hl} w={112}>Sudut penyok</Tag>
+        </>
+      )}
+      {scene === "loading" && (
+        <>
+          {/* bak truk dari pintu belakang */}
+          <path d="M40 40h280v212H40ZM110 88h140v104H110ZM40 40l70 48M320 40l-70 48M40 252l70-60M320 252l-70-60" {...line} opacity=".4" />
+          <Box x={150} y={110} s={0.55} />
+          <Box x={212} y={110} s={0.55} />
+          <Box x={96} y={150} s={0.75} />
+          <path d="m252 138 46 20v54l-46 22-46-22v-54Z" fill={hl} opacity=".2" />
+          <path d="m252 138 46 20v54l-46 22-46-22v-54ZM206 158l46 20 46-20M252 178v56" {...mark} strokeDasharray="7 6" />
+          <Tag x={252} y={120} hl={hl} w={104}>Dekat pintu</Tag>
+        </>
+      )}
+      {scene === "picking" && (
+        <>
+          <path d="M40 40h280v220H40ZM40 113h280M40 187h280M133 40v220M227 40v220" {...line} opacity=".4" />
+          {[[86, 54], [180, 54], [274, 54], [86, 127], [274, 127], [86, 200], [180, 200]].map(([x, y]) => (
+            <Box key={`${x}-${y}`} x={x} y={y} s={0.44} />
+          ))}
+          <rect x="133" y="113" width="94" height="74" fill={hl} opacity=".22" />
+          <rect x="133" y="113" width="94" height="74" {...mark} />
+          <Box x={180} y={125} s={0.46} />
+          <Tag x={180} y={102} hl={hl} w={112}>B3 · 2 · 14</Tag>
+        </>
+      )}
+      {scene === "handover" && (
+        <>
+          {/* pintu rumah */}
+          <path d="M214 262V64h96v198M228 262V80h68v182" {...line} opacity=".4" />
+          <circle cx="284" cy="176" r="4" fill="#fff" opacity=".5" />
+          <path d="M30 262h300" {...line} opacity=".3" />
+          <Box x={128} y={112} s={1.15}><Label /></Box>
+          <path d="M52 124v-22h22M182 102h22v22M204 240v20h-22M74 260H52v-20" {...mark} />
+          <Tag x={128} y={84} hl={hl} w={120}>Alamat cocok</Tag>
+        </>
+      )}
+      {scene === "inspect" && (
+        <>
+          <path d="M20 262h320M60 262l50-120h130l60 120" {...line} opacity=".35" />
+          <Box x={110} y={156} s={0.6} />
+          <Box x={158} y={156} s={0.6} />
+          <Box x={134} y={118} s={0.6} />
+          <rect x="66" y="108" width="136" height="130" rx="10" {...mark} />
+          <Tag x={134} y={94} hl={hl} w={112}>1 · Menumpuk</Tag>
+          {/* troli */}
+          <path d="M250 168v58h56M250 168h-10M262 226v-30h38v30" {...line} />
+          <circle cx="262" cy="236" r="6" {...line} /><circle cx="298" cy="236" r="6" {...line} />
+          <rect x="230" y="156" width="88" height="94" rx="10" {...mark} />
+          <Tag x={274} y={142} hl={hl} w={100}>2 · Troli</Tag>
+        </>
+      )}
+    </svg>
+  );
+}

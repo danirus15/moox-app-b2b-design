@@ -1,9 +1,11 @@
 import Link from "@/components/KlienLink";
+import { ClientLockup } from "@/components/ClientLogo";
 import { DarkScreen, MooxHero, darkPrimaryBtn } from "@/components/AuthDark";
 
 export default function RegisterSuccessPage() {
   return (
     <DarkScreen className="pt-14">
+      <ClientLockup />
       <div className="flex flex-1 items-center justify-center">
         <MooxHero>
           {/* Success check badge */}

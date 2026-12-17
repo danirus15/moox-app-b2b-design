@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "@/components/KlienLink";
 import { useSearchParams } from "next/navigation";
-import { useKlienRouter } from "@/lib/client";
+import { getRoles } from "@/data/roles";
+import { useClient, useKlienRouter } from "@/lib/client";
 import {
   DarkFormHeader,
   DarkScreen,
@@ -13,6 +14,7 @@ import {
   darkPrimaryBtn,
   darkSecondaryBtn,
 } from "@/components/AuthDark";
+import { ClientLockup } from "@/components/ClientLogo";
 import LegalSheet, { type LegalDoc } from "@/components/LegalSheet";
 
 const OTP_LENGTH = 6;
@@ -40,6 +42,7 @@ function WelcomeStep({
 
   return (
     <DarkScreen className="pt-14">
+      <ClientLockup />
       {/* Hero: MOOX logo */}
       <div className="flex flex-1 items-center justify-center">
         <MooxHero />
@@ -332,6 +335,9 @@ function LoginFlow({ initialStep }: { initialStep: Step }) {
   const [otpError, setOtpError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Klien yang punya daftar role memilih role dulu setelah masuk
+  const home = getRoles(useClient()).length > 0 ? "/role" : "/moox/device";
+
   function handlePhoneSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (phone.length < 8) { setPhoneError("Invalid phone number"); return; }
@@ -345,13 +351,13 @@ function LoginFlow({ initialStep }: { initialStep: Step }) {
     setOtpError("");
     setLoading(true);
     // TODO: verifikasi OTP via API
-    setTimeout(() => router.replace("/moox/device"), 1000);
+    setTimeout(() => router.replace(home), 1000);
   }
 
   function handleGoogle() {
     setGoogleLoading(true);
     // TODO: Google OAuth via API
-    setTimeout(() => router.replace("/moox/device"), 1000);
+    setTimeout(() => router.replace(home), 1000);
   }
 
   if (step === "welcome") {

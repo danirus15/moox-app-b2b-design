@@ -7,10 +7,11 @@ import Battery from "@/components/Battery";
 import MooxBackground from "@/components/MooxBackground";
 import WarehouseStock from "@/components/WarehouseStock";
 import MachineList from "@/components/MachineList";
+import { RoleCard, RoleTasks } from "@/components/RoleDashboard";
 import ParcelList from "@/components/ParcelList";
 import TowerList from "@/components/TowerList";
 import StoreShelves from "@/components/StoreShelves";
-import { CLIENT_LOGO, isIndustrial, useClient, useKlienRouter } from "@/lib/client";
+import { CLIENT_LOGO, isIndustrial, useClient, useKlienRouter, useRole } from "@/lib/client";
 import {
   AlbumEmpty,
   AlbumFilters,
@@ -47,6 +48,8 @@ function MooxDevicePage() {
   const { connected, battery, connect } = useDevice();
   const client = useClient();
   const logo = CLIENT_LOGO[client];
+  const role = useRole();
+  const home = role ? `/role/${role.slug}` : "/moox/device";
   const router = useKlienRouter();
   const [active, setActive] = useState<Filter>("all");
   const [deviceIndex, setDeviceIndex] = useState(0);
@@ -356,7 +359,7 @@ function MooxDevicePage() {
                   setConnecting(true);
                   setTimeout(() => {
                     connect();
-                    router.replace("/moox/device");
+                    router.replace(home);
                   }, 1600);
                 }}
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[var(--acc)] to-[var(--acc2)] px-6 py-3 text-md font-semibold text-white shadow-lg disabled:opacity-90"
@@ -380,7 +383,10 @@ function MooxDevicePage() {
         )}
 
         {/* daftar utama sesuai jenis klien */}
-        {client === "ekspedisi" ? (
+        {role && <RoleCard role={role} />}
+        {role?.board ? (
+          <RoleTasks board={role.board} slug={role.slug} stickyTop={headerH + compactH} />
+        ) : client === "ekspedisi" ? (
           <ParcelList stickyTop={headerH + compactH} />
         ) : client === "indomaret" ? (
           <StoreShelves stickyTop={headerH + compactH} />
@@ -403,7 +409,7 @@ function MooxDevicePage() {
           Ask me anything
         </span>
         <Link
-          href="/moox/ai"
+          href={role ? `${home}/ai` : "/moox/ai"}
           aria-label="Ask MOOX AI"
           className="transition active:scale-95"
         >

@@ -1,3 +1,4 @@
+import { ClientLockup } from "@/components/ClientLogo";
 import MooxBackground, { mooxPageBg } from "@/components/MooxBackground";
 
 /* Shared onboarding UI: MOOX gradient screen, hero logo, Google mark.
@@ -77,7 +78,7 @@ export const darkField =
 /** Small uppercase label above a dark field. */
 export const darkLabel = "text-[12px] font-semibold uppercase tracking-[0.08em] text-ink/40";
 
-/** Back button + small MOOX logo, then a big left-aligned title and subtitle. */
+/** Back button + client and MOOX logos, then a big left-aligned title and subtitle. */
 export function DarkFormHeader({
   onBack,
   title,
@@ -89,7 +90,7 @@ export function DarkFormHeader({
 }) {
   return (
     <>
-      <div className="relative flex items-center justify-center">
+      <div className="relative flex h-14 items-center justify-center">
         <button
           type="button"
           onClick={onBack}
@@ -100,10 +101,7 @@ export function DarkFormHeader({
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/img/x-logo-color.png" alt="MOOX" className="block h-16 w-16 object-contain dark:hidden" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/img/x-logo.png" alt="" aria-hidden="true" className="hidden h-16 w-16 object-contain drop-shadow-[0_0_14px_rgb(var(--acc-rgb)_/_0.55)] dark:block" />
+        <ClientLockup />
       </div>
 
       <div className="mt-6">

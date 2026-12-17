@@ -4,10 +4,10 @@
  */
 export type ClientId = "ekspedisi" | "byd" | "janjijiwa" | "protelindo" | "indomaret";
 
-export type Klien = { slug: string; client: ClientId; label: string; /** tampil di sidebar */ listed: boolean };
+export type Klien = { slug: string; client: ClientId; label: string; /** tampil di sidebar */ listed: boolean; /** tanpa halaman album dan artikel */ noAlbum?: boolean };
 
 export const KLIEN: Klien[] = [
-  { slug: "ekspedisi", client: "ekspedisi", label: "Ekspedisi", listed: true },
+  { slug: "ekspedisi", client: "ekspedisi", label: "Ekspedisi", listed: true, noAlbum: true },
   { slug: "pabrik-mesin", client: "byd", label: "Pabrik Mesin", listed: true },
   { slug: "stok-gudang", client: "janjijiwa", label: "Stok Gudang", listed: true },
   { slug: "petugas-lapangan", client: "protelindo", label: "Petugas Lapangan", listed: true },

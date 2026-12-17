@@ -24,9 +24,11 @@ import {
   VolumeX,
   CornerDownRight,
 } from "lucide-react";
+import type { Role } from "@/data/roles";
+import { getKlien } from "@/lib/klien";
 import BackButton from "@/components/BackButton";
 import MooxBackground from "@/components/MooxBackground";
-import { CLIENT_LOGO, isIndustrial, useClient, type ClientId, useKlienRouter } from "@/lib/client";
+import { CLIENT_LOGO, isIndustrial, useClient, type ClientId, useKlienRouter, useKlienSlug, useRole } from "@/lib/client";
 
 type Msg = {
   id: number;
@@ -39,19 +41,36 @@ type Msg = {
   suggestions?: string[];
 };
 
-type Flow = { q: string; a: string; image?: string; photo?: string; followUps?: string[] };
+/**
+ * `photo` = yang sedang dilihat kacamata; selalu tampil sebelum pertanyaannya. null hanya untuk perintah
+ * kamera/audio (ambil foto, rekam), karena di situ hasil tangkapannya justru jawaban MOO.
+ */
+type Flow = { q: string; a: string; image?: string; photo: string | null; followUps?: string[] };
+const img = (name: string) => `/img/ai/${name}.jpg`;
+
+/** Foto untuk pertanyaan bebas yang tidak punya foto sendiri. */
+const CLIENT_PHOTO: Record<ClientId, string> = {
+  ekspedisi: img("parcel-240817"),
+  byd: img("byd-robot"),
+  janjijiwa: img("stock-check"),
+  protelindo: img("bts-site"),
+  indomaret: img("indomaret-shelf"),
+};
 
 // Cycled per voice command: 2x text, then an image result.
-const flow: Flow[] = [
+const generalFlows = (client: ClientId): Flow[] => [
   {
+    photo: CLIENT_PHOTO[client],
     q: "How much battery is left on the glasses?",
     a: "Your MOO battery is at 80%, enough for about 4 hours of use.",
   },
   {
+    photo: img("cafe"),
     q: "Navigate me to the nearest café.",
     a: "The nearest café is 400 m away. Navigation is now active on your lenses.",
   },
   {
+    photo: null,
     q: "Take a photo of the view in front of me.",
     a: "Here's the photo 📸 I've saved it to your album.",
     image: "from-amber-400 to-orange-600",
@@ -60,6 +79,7 @@ const flow: Flow[] = [
 
 // Suggestion card: record a short clip (not part of the voice cycle).
 const videoFlow: Flow = {
+  photo: null,
   q: "Record a video of what I'm seeing.",
   a: "Recording done 🎥 I've saved the 15-second clip to your album.",
   image: "from-rose-300 to-orange-400",
@@ -68,30 +88,34 @@ const videoFlow: Flow = {
 // Kartu saran gudang: cek stok barang di depan kacamata, dan cari raknya.
 const stockFlow: Flow = {
   q: "Check the stock of this item.",
-  photo: "/img/ai/stock-check.jpg",
+  photo: img("stock-check"),
   a: "This is Biji Kopi Arabika Aceh Gayo (KP-001). Stock left: 128 kg, above the 80 kg minimum, so it's safe. Next restock is estimated in about 2 weeks.",
 };
 const rackFlow: Flow = {
   q: "Which rack is this item stored on?",
-  photo: "/img/ai/stock-rack.jpg",
+  photo: img("stock-rack"),
   a: "This is Espresso House Blend (KP-003). It's stored on Rack A3, Warehouse Cikarang, second shelf from the bottom, 96 kg in stock. I've shown the route on your lenses.",
 };
 // Skenario BYD: panduan dan status mesin produksi
 // Pertanyaan lanjutan setelah mesin dikenali
 const MACHINE_FOLLOWUPS: Flow[] = [
   {
+    photo: img("byd-robot"),
     q: "Berapa nomor seri mesin ini?",
     a: "Saya akan membaca nomor seri dari nameplate mesin. Mohon arahkan kamera agar tulisan terlihat jelas.\n\nNomor seri terbaca: R2K-210F-23-04817 (FANUC R-2000iC/210F).",
   },
   {
+    photo: img("byd-robot"),
     q: "Kapan terakhir kali mesin ini diservis?",
     a: "Saya akan mencari riwayat maintenance berdasarkan ID atau nomor seri mesin.\n\nServis terakhir 27 November 2026: penggantian grease reducer dan kalibrasi gripper. Servis berikutnya dijadwalkan 18 Desember 2026.",
   },
   {
+    photo: img("byd-robot"),
     q: "Berapa umur mesin ini?",
     a: "Saya akan memeriksa tanggal produksi atau tanggal instalasi dari database aset jika tersedia.\n\nMesin diproduksi Maret 2023 dan dipasang di Welding Shop Juni 2023, jadi umurnya sekitar 3,5 tahun.",
   },
   {
+    photo: img("byd-robot"),
     q: "Tampilkan manual mesin ini.",
     a: "Saya akan mencari manual teknis berdasarkan merek dan model mesin yang teridentifikasi.\n\nManual FANUC R-2000iC/210F ditemukan: Operator Manual (312 halaman) dan Maintenance Manual (188 halaman). Bagian yang relevan sudah saya tampilkan di lensa kamu.",
   },
@@ -103,18 +127,22 @@ for (const f of MACHINE_FOLLOWUPS) f.followUps = followUpsAfter(f.q);
 // Skenario Indomaret: produk dan planogram rak toko
 const INDO_FOLLOWUPS: Flow[] = [
   {
+    photo: img("indomaret-shelf"),
     q: "Tolong identifikasi produk ini.",
     a: "Produk ini akan saya identifikasi berdasarkan kemasan, merek, barcode, dan database produk Indomaret.\n\nIni So Klin Softergent kemasan pouch, kategori Deterjen Cair. Harga di label Rp 9.850 dengan promo Ramadhan Penuh Berkah.",
   },
   {
+    photo: img("indomaret-shelf"),
     q: "Berapa jumlah jenis produk di rak ini?",
     a: "Saya akan menghitung variasi SKU yang terlihat pada rak.\n\nTerlihat 14 SKU: 5 varian So Klin, 4 varian Wipol, 2 Super Pell, 2 Cif, dan 1 sabun cuci piring.",
   },
   {
+    photo: img("indomaret-shelf"),
     q: "Apakah produk ini termasuk kategori minuman?",
     a: "Saya akan memeriksa kategori produk berdasarkan database merchandise.\n\nBukan. So Klin Softergent masuk kategori Kebutuhan Rumah Tangga, subkategori Deterjen.",
   },
   {
+    photo: img("indomaret-shelf"),
     q: "Di mana lokasi produk ini seharusnya ditempatkan?",
     a: "Saya akan mencari planogram atau aturan penempatan produk yang berlaku untuk toko ini.\n\nMenurut planogram Indomaret Kemang Raya, So Klin Softergent ada di Rak Kebutuhan Rumah (R-06), shelf kedua dari atas, di sebelah kiri Wipol. Posisinya sekarang sudah sesuai.",
   },
@@ -123,27 +151,31 @@ for (const f of INDO_FOLLOWUPS) f.followUps = INDO_FOLLOWUPS.filter((x) => x.q !
 
 const indoShelfFlow: Flow = {
   q: "Produk apa saja yang ada di rak ini?",
-  photo: "/img/ai/indomaret-shelf.jpg",
+  photo: img("indomaret-shelf"),
   a: "Saya mendeteksi beberapa produk makanan, minuman, dan kebutuhan rumah tangga. Saya akan mengidentifikasi nama produk dan kategorinya.\n\nRak ini adalah Rak Kebutuhan Rumah (R-06). Produk yang terdeteksi:\n• So Klin Softergent dan So Klin Pewangi (deterjen)\n• Wipol (pembersih lantai)\n• Super Pell (pembersih lantai)\n• Cif (cairan pembersih)\nSemua label harga promo sudah terpasang.",
   followUps: INDO_FOLLOWUPS.map((f) => f.q),
 };
-const indoLocationFlow: Flow = { ...INDO_FOLLOWUPS[3], photo: "/img/ai/indomaret-shelf.jpg" };
+const indoLocationFlow: Flow = INDO_FOLLOWUPS[3];
 
 // Skenario ekspedisi: paket, rute kurir, dan bukti antar
 const EKSPEDISI_FOLLOWUPS: Flow[] = [
   {
+    photo: img("parcel-240817"),
     q: "Siapa penerima paket ini?",
     a: "Penerima: Rina Kartika, Jl. Kemang Raya No. 21, Jakarta Selatan. Nomor telepon disamarkan: 0812 •••• 4471.\n\nCatatan pengiriman: titip ke resepsionis kalau penerima tidak ada di tempat.",
   },
   {
+    photo: img("street"),
     q: "Apa rute tercepat untuk pengiriman berikutnya?",
     a: "Rute tercepat dari posisi kamu: lewat Jl. Kemang Selatan lalu belok kiri ke Jl. Benda. Jarak 1,2 km, sekitar 6 menit.\n\nJl. Kemang Raya sedang padat, jadi saya hindari. Arah jalan sudah tampil di lensa kamu.",
   },
   {
+    photo: img("parcels"),
     q: "Paket mana yang harus diantar duluan?",
     a: "Dahulukan 2 paket ini:\n• MX-240817 (Same Day): batas 12.00 WIB\n• MX-240822 (Cold Chain): terlambat 25 menit, isi makanan beku\n\nSisanya layanan Reguler, bisa diantar sampai pukul 18.00 WIB.",
   },
   {
+    photo: img("doorstep"),
     q: "Catat bukti pengiriman paket ini.",
     a: "Bukti pengiriman tersimpan untuk MX-240817:\n• Foto paket di meja resepsionis\n• Diterima oleh: Dimas (resepsionis)\n• Pukul 10.42 WIB, lokasi sesuai alamat\n\nStatus paket sudah berubah menjadi Terkirim.",
   },
@@ -151,6 +183,7 @@ const EKSPEDISI_FOLLOWUPS: Flow[] = [
 for (const f of EKSPEDISI_FOLLOWUPS) f.followUps = EKSPEDISI_FOLLOWUPS.filter((x) => x.q !== f.q).map((x) => x.q);
 
 const parcelScanFlow: Flow = {
+  photo: img("parcel-240817"),
   q: "Scan resi paket ini.",
   a: "Resi terbaca: MX-240817, layanan Same Day.\n• Penerima: Rina Kartika, Kemang\n• Berat 1,2 kg, 1 koli\n• Batas antar 12.00 WIB\n\nKondisi kemasan baik dan segel utuh. Paket ini ada di rute kamu hari ini, urutan ke-3.",
   followUps: EKSPEDISI_FOLLOWUPS.map((f) => f.q),
@@ -160,18 +193,22 @@ const parcelRouteFlow: Flow = EKSPEDISI_FOLLOWUPS[1];
 // Skenario Protelindo: inspeksi site BTS
 const BTS_FOLLOWUPS: Flow[] = [
   {
+    photo: img("bts-tower"),
     q: "Apa nama site BTS ini?",
     a: "Saya akan mencari nama site berdasarkan ID BTS atau GPS jika data lokasi tersedia.\n\nNama site: BTS Kebayoran Baru, ID JKS-0142, Cluster Jakarta Selatan. Koordinat -6,2297, 106,8094.",
   },
   {
+    photo: img("bts-antenna"),
     q: "Siapa vendor perangkat BTS ini?",
     a: "Saya akan mencoba mengenali vendor melalui label dan model perangkat, seperti Huawei, Ericsson, atau Nokia.\n\nDi site ini ada perangkat Huawei (BBU5900 dan RRU 3965) untuk tenant Telkomsel, dan Ericsson (Baseband 6630) untuk tenant XL.",
   },
   {
+    photo: img("bts-cabinet"),
     q: "Perangkat apa yang ada di dalam kabinet ini?",
     a: "Saya akan mengidentifikasi perangkat berdasarkan label, bentuk fisik, dan dokumentasi konfigurasi.\n\nDi kabinet ini terlihat 1 unit Huawei BBU5900, rectifier 48V, 2 baterai 100Ah, dan ODF untuk kabel fiber.",
   },
   {
+    photo: img("bts-site"),
     q: "Tampilkan daftar perangkat yang ada di BTS ini.",
     a: "Saya akan menampilkan inventaris perangkat site berdasarkan database aset yang tersedia.\n\nInventaris site JKS-0142:\n• 6 antena sektoral (3 tenant)\n• 6 RRU (Huawei dan Ericsson)\n• 2 BBU / Baseband\n• 1 rectifier 48V dan 4 baterai\n• 1 genset 15 kVA\n• Lampu obstruksi, grounding, dan penangkal petir",
   },
@@ -180,37 +217,41 @@ for (const f of BTS_FOLLOWUPS) f.followUps = BTS_FOLLOWUPS.filter((x) => x.q !==
 
 const btsIdFlow: Flow = {
   q: "BTS apa yang sedang saya periksa?",
-  photo: "/img/ai/bts-site.jpg",
+  photo: img("bts-site"),
   a: "Saya akan membantu mengidentifikasi site BTS berdasarkan label aset, kode site, dan informasi perangkat yang terlihat.\n\nIni adalah site BTS Kebayoran Baru (JKS-0142), menara SST 42 m di Jl. Senopati, 350 m dari kamu. Status aktif, uptime 99%, 3 tenant.\n\nTemuan dari foto: penutup bak kontrol tergeletak di tanah, ada karat di rangka dasar genset, dan vegetasi mulai menutupi pagar. Mau saya catat sebagai temuan inspeksi?",
   followUps: BTS_FOLLOWUPS.map((f) => f.q),
 };
-const btsDevicesFlow: Flow = { ...BTS_FOLLOWUPS[3], photo: "/img/ai/bts-site.jpg" };
+const btsDevicesFlow: Flow = BTS_FOLLOWUPS[3];
 
 const machineIdFlow: Flow = {
   q: "Mesin apa yang sedang saya periksa?",
-  photo: "/img/ai/byd-robot.jpg",
+  photo: img("byd-robot"),
   a: "Saya akan mencoba mengenali mesin berdasarkan bentuk, label, model, dan informasi yang terlihat melalui kamera.\n\nIni adalah Robot Spot Welding #1 (WD-01) di Welding Shop, Body Line 1, sedang memegang panel pintu. Status: berjalan, OEE 90%, suhu motor 55°C.",
   followUps: MACHINE_FOLLOWUPS.map((f) => f.q),
 };
 const machineGuideFlow: Flow = {
+  photo: img("byd-press"),
   q: "Pandu saya untuk menyalakan mesin ini.",
   a: "Ini Press Line 2500T (ST-01), Stamping Shop Line 1.\n1. Nyalakan power utama, tunggu 2 menit untuk pemanasan.\n2. Pastikan die sudah terkunci, lalu tekan Ready.\n3. Atur suhu oli hidrolik ke 45°C.\n4. Jalankan 1 stroke uji dan periksa hasil part.\nSetiap langkah akan saya tampilkan di lensa kamu.",
 };
 const machineStatusFlow: Flow = {
+  photo: img("byd-hydraulic"),
   q: "Bagaimana status mesin ini?",
   a: "Hydraulic Press 800T (ST-04) sedang dalam perawatan: seal silinder utama sedang diganti. Perkiraan kembali beroperasi pukul 14.00 WIB. Produksi Line 3 dipindah sementara ke Blanking Machine.",
 };
 const audioFlow: Flow = {
+  photo: null,
   q: "Record audio for 30 seconds.",
   a: "Recording done 🎙️ I've saved the 30-second audio clip to your album.",
 };
 
 const ANALYZE_REPLY =
-  "In this photo I can see a room with warm lighting and a clear main subject in the center. The composition looks great. Want me to write a caption or save it to your album?";
+  "In this photo I can see a happy golden puppy running toward you on the grass, with your hands reaching out to catch it. The light is bright and the puppy is right in the center. Want me to write a caption or save it to your album?";
 
 /** Simple keyword reply for typed questions (demo only). */
 function replyFor(text: string, client: ClientId = "janjijiwa"): Flow {
   const t = text.toLowerCase();
+  const [battery, cafe, takePhoto] = generalFlows(client);
   if (client === "ekspedisi") {
     const f = EKSPEDISI_FOLLOWUPS.find((x) => x.q.toLowerCase() === t.trim());
     if (f) return { ...f, q: text };
@@ -249,14 +290,16 @@ function replyFor(text: string, client: ClientId = "janjijiwa"): Flow {
     if (/(guide|panduan|start|nyala|cara)/.test(t)) return { ...machineGuideFlow, q: text };
     if (/(mesin apa|kenali|identif|machine|mesin)/.test(t)) return { ...machineIdFlow, q: text };
   }
-  if (/(rak|rack|lokasi|where|dimana|di mana)/.test(t)) return { ...rackFlow, q: text };
-  if (/(stock|stok)/.test(t)) return { ...stockFlow, q: text };
-  if (/(battery|baterai)/.test(t)) return { q: text, a: flow[0].a };
-  if (/(navigat|café|cafe|route|arah)/.test(t)) return { q: text, a: flow[1].a };
+  if (client === "janjijiwa") {
+    if (/(rak|rack|lokasi|where|dimana|di mana)/.test(t)) return { ...rackFlow, q: text };
+    if (/(stock|stok)/.test(t)) return { ...stockFlow, q: text };
+  }
+  if (/(battery|baterai)/.test(t)) return { ...battery, q: text };
+  if (/(navigat|café|cafe|route|arah)/.test(t)) return { ...cafe, q: text };
   if (/(audio|suara|voice memo)/.test(t)) return { ...audioFlow, q: text };
   if (/(video|record|rekam)/.test(t)) return { ...videoFlow, q: text };
-  if (/(photo|foto|picture|capture)/.test(t)) return { q: text, a: flow[2].a, image: flow[2].image };
-  return { q: text, a: "On it! I'll show the answer on your lenses in a moment." };
+  if (/(photo|foto|picture|capture)/.test(t)) return { ...takePhoto, q: text };
+  return { photo: CLIENT_PHOTO[client], q: text, a: "On it! I'll show the answer on your lenses in a moment." };
 }
 
 /** Bacakan teks dengan text-to-speech bawaan browser. Bahasa dipilih otomatis (Indonesia / Inggris). */
@@ -281,8 +324,16 @@ function stopSpeaking() {
 let uid = 1;
 const nextId = () => uid++;
 
+/** Giliran user: foto yang ditangkap kacamata dulu, baru pertanyaannya. */
+const ask = (f: Pick<Flow, "q" | "photo">): Msg[] => [
+  ...(f.photo ? [{ id: nextId(), role: "user", kind: "image", src: f.photo } as const] : []),
+  { id: nextId(), role: "user", kind: "text", text: f.q },
+];
+/** Satu tanya jawab lengkap. */
+const exchange = (f: Flow): Msg[] => [...ask(f), { id: nextId(), role: "ai", kind: "text", text: f.a, suggestions: f.followUps }];
+
 // Preset conversations previewable from the left menu via ?demo=<state>.
-function demoMessages(demo: string | null): Msg[] {
+function demoMessages(demo: string | null, client: ClientId): Msg[] {
   switch (demo) {
     case "ek-scan":
     case "ek-receiver":
@@ -290,110 +341,76 @@ function demoMessages(demo: string | null): Msg[] {
     case "ek-priority":
     case "ek-proof": {
       const f = [parcelScanFlow, ...EKSPEDISI_FOLLOWUPS][["ek-scan", "ek-receiver", "ek-route", "ek-priority", "ek-proof"].indexOf(demo)];
-      return [
-        { id: nextId(), role: "user", kind: "text", text: f.q },
-        { id: nextId(), role: "ai", kind: "text", text: f.a, suggestions: f.followUps },
-      ];
+      return exchange(f);
     }
     case "im-shelf":
-      return [
-        { id: nextId(), role: "user", kind: "image", src: indoShelfFlow.photo },
-        { id: nextId(), role: "user", kind: "text", text: indoShelfFlow.q },
-        { id: nextId(), role: "ai", kind: "text", text: indoShelfFlow.a, suggestions: indoShelfFlow.followUps },
-      ];
+      return exchange(indoShelfFlow);
     case "im-id":
     case "im-count":
     case "im-cat":
     case "im-loc": {
       const f = INDO_FOLLOWUPS[["im-id", "im-count", "im-cat", "im-loc"].indexOf(demo)];
-      return [
-        { id: nextId(), role: "user", kind: "text", text: f.q },
-        { id: nextId(), role: "ai", kind: "text", text: f.a, suggestions: f.followUps },
-      ];
+      return exchange(f);
     }
     case "pt-id":
-      return [
-        { id: nextId(), role: "user", kind: "image", src: btsIdFlow.photo },
-        { id: nextId(), role: "user", kind: "text", text: btsIdFlow.q },
-        { id: nextId(), role: "ai", kind: "text", text: btsIdFlow.a, suggestions: btsIdFlow.followUps },
-      ];
+      return exchange(btsIdFlow);
     case "pt-name":
     case "pt-vendor":
     case "pt-cabinet":
     case "pt-list": {
       const f = BTS_FOLLOWUPS[["pt-name", "pt-vendor", "pt-cabinet", "pt-list"].indexOf(demo)];
-      return [
-        { id: nextId(), role: "user", kind: "text", text: f.q },
-        { id: nextId(), role: "ai", kind: "text", text: f.a, suggestions: f.followUps },
-      ];
+      return exchange(f);
     }
     case "byd-id":
-      return [
-        { id: nextId(), role: "user", kind: "image", src: machineIdFlow.photo },
-        { id: nextId(), role: "user", kind: "text", text: machineIdFlow.q },
-        { id: nextId(), role: "ai", kind: "text", text: machineIdFlow.a, suggestions: machineIdFlow.followUps },
-      ];
+      return exchange(machineIdFlow);
     case "byd-guide":
-      return [
-        { id: nextId(), role: "user", kind: "text", text: machineGuideFlow.q },
-        { id: nextId(), role: "ai", kind: "text", text: machineGuideFlow.a },
-      ];
+      return exchange(machineGuideFlow);
     case "byd-status":
-      return [
-        { id: nextId(), role: "user", kind: "text", text: machineStatusFlow.q },
-        { id: nextId(), role: "ai", kind: "text", text: machineStatusFlow.a },
-      ];
+      return exchange(machineStatusFlow);
     case "byd-oee":
       return [
-        { id: nextId(), role: "user", kind: "text", text: "Mesin mana di Welding Shop yang di bawah target hari ini?" },
+        ...ask({ photo: img("byd-welding"), q: "Mesin mana di Welding Shop yang di bawah target hari ini?" }),
         { id: nextId(), role: "ai", kind: "text", text: "Target OEE 85%. Di Welding Shop:\n• Sealer Robot (WD-04): 71%, idle 40 menit menunggu part\n• Laser Welding Cell (WD-03): sedang perawatan\nRobot Spot Welding #1 dan #2 sesuai target (90% dan 88%)." },
       ];
     case "byd-temp":
       return [
-        { id: nextId(), role: "user", kind: "text", text: "Apakah suhu oven curing normal?" },
+        ...ask({ photo: img("byd-oven"), q: "Apakah suhu oven curing normal?" }),
         { id: nextId(), role: "ai", kind: "text", text: "Oven Curing (PT-02) ada di 180°C, masih dalam batas normal 175 sampai 185°C. Stabil selama 2 jam terakhir. Saya akan kasih peringatan kalau lewat dari 185°C." },
       ];
     case "byd-schedule":
       return [
-        { id: nextId(), role: "user", kind: "text", text: "Mesin apa saja yang dijadwalkan perawatan minggu ini?" },
+        ...ask({ photo: img("byd-line"), q: "Mesin apa saja yang dijadwalkan perawatan minggu ini?" }),
         { id: nextId(), role: "ai", kind: "text", text: "Ada 3 mesin minggu ini:\n• Hydraulic Press 800T (ST-04): hari ini, ganti seal\n• Laser Welding Cell (WD-03): hari ini, pembersihan lensa\n• Wheel Alignment (AS-03): Kamis, kalibrasi sensor\nMau saya ingatkan ke teknisinya?" },
       ];
     case "stok":
-      return [
-        { id: nextId(), role: "user", kind: "image", src: "/img/ai/stock-check.jpg" },
-        { id: nextId(), role: "user", kind: "text", text: stockFlow.q },
-        { id: nextId(), role: "ai", kind: "text", text: stockFlow.a },
-      ];
+      return exchange(stockFlow);
     case "lokasi":
       return [
-        { id: nextId(), role: "user", kind: "text", text: "Where is the caramel syrup stored?" },
+        ...ask({ photo: img("syrup"), q: "Where is the caramel syrup stored?" }),
         { id: nextId(), role: "ai", kind: "text", text: "Sirup Karamel (PM-003) is on Rack C2, Warehouse Cikarang, top shelf on the left. Only 9 bottles left, below the 20 bottle minimum. I've shown the route on your lenses." },
       ];
     case "multi":
       return [
-        { id: nextId(), role: "user", kind: "text", text: "How much oat milk do we have in every warehouse?" },
+        ...ask({ photo: img("oat-milk"), q: "How much oat milk do we have in every warehouse?" }),
         { id: nextId(), role: "ai", kind: "text", text: "Susu Oat (SS-002) across 3 warehouses:\n• Cikarang: 36 L (low, minimum 60 L)\n• Bekasi: 120 L\n• Tangerang: 64 L\nTotal 220 L. Want me to request a 40 L transfer from Bekasi to Cikarang?" },
         { id: nextId(), role: "user", kind: "text", text: "Yes, do it." },
         { id: nextId(), role: "ai", kind: "text", text: "Done. Transfer request TR-1208 for 40 L oat milk from Bekasi to Cikarang has been sent to the warehouse lead." },
       ];
     case "layout":
       return [
-        { id: nextId(), role: "user", kind: "text", text: "Show me the layout of the Cikarang warehouse." },
+        ...ask({ photo: img("warehouse"), q: "Show me the layout of the Cikarang warehouse." }),
         { id: nextId(), role: "ai", kind: "text", text: "Warehouse Cikarang has 4 zones:\n• Zone A (Rack A1 to A3): coffee beans\n• Zone B (Rack B1 and Chiller 1): dairy and creamer\n• Zone C (Rack C1 and C2): sweeteners and syrups\n• Zone D (Rack D1 and D2): cups, lids and straws\nThe loading dock is next to Zone D. I've put the map on your lenses." },
       ];
     case "menipis":
       return [
-        { id: nextId(), role: "user", kind: "text", text: "Which items are running low this week?" },
+        ...ask({ photo: img("warehouse-aisle"), q: "Which items are running low this week?" }),
         { id: nextId(), role: "ai", kind: "text", text: "3 items are below minimum and 1 is out of stock in Warehouse Cikarang:\n• Biji Kopi Robusta Temanggung: 42 / 80 kg\n• Susu Oat: 36 / 60 L\n• Sirup Karamel: 9 / 20 bottles\n• Krimer Kental Manis: out of stock\nShall I prepare a purchase order?" },
       ];
     case "text":
-      return [
-        { id: nextId(), role: "user", kind: "text", text: flow[0].q },
-        { id: nextId(), role: "ai", kind: "text", text: flow[0].a },
-      ];
+      return exchange(generalFlows(client)[0]);
     case "foto":
       return [
-        { id: nextId(), role: "user", kind: "text", text: flow[2].q },
+        { id: nextId(), role: "user", kind: "text", text: generalFlows(client)[2].q },
         { id: nextId(), role: "ai", kind: "text", text: "Sure! Taking the photo now 📸" },
         { id: nextId(), role: "ai", kind: "image", src: "/img/album/ugc-3.webp" },
         { id: nextId(), role: "ai", kind: "text", text: "Saved to your album." },
@@ -530,6 +547,31 @@ type Scenario = {
   cards: { icon: typeof ScanLine; title: string; body: string; flow: Flow }[];
   history: { group: string; items: HistoryItem[] }[];
 };
+/** Skenario untuk role user: kartu dari flows[0] dan flows[1], riwayat dari semua flows (?demo=1..n). */
+const roleFlows = (role: Role): Flow[] =>
+  role.flows.map((f) => ({ photo: img(f.photo), q: f.q, a: f.a, followUps: role.flows.filter((x) => x.q !== f.q).map((x) => x.q) }));
+const roleScenario = (role: Role): Scenario => {
+  const flows = roleFlows(role);
+  return {
+    cards: role.cards.map((c, i) => ({ ...c, icon: i === 0 ? ScanLine : ArrowUpRight, flow: flows[i] })),
+    history: [
+      {
+        group: "Today",
+        items: role.flows.map((f, i) => ({
+          title: f.q,
+          preview: `${f.a.split("\n")[0].slice(0, 48)}…`,
+          time: ["10:31", "10:12", "09:40", "08:15"][i],
+          demo: String(i + 1),
+        })),
+      },
+    ],
+  };
+};
+const roleMessages = (role: Role, demo: string | null): Msg[] => {
+  const f = roleFlows(role)[Number(demo) - 1];
+  return f ? exchange(f) : [];
+};
+
 const SCENARIOS: Record<ClientId, Scenario> = {
   ekspedisi: {
     cards: [
@@ -718,7 +760,12 @@ function MooxAIChat() {
   const searchParams = useSearchParams();
   const demo = searchParams.get("demo");
   const client = useClient();
-  const scenario = SCENARIOS[client];
+  const role = useRole();
+  // Klien tanpa album: hasil foto, video, dan audio disimpan ke HP
+  const noAlbum = getKlien(useKlienSlug())?.noAlbum;
+  const local = (text: string) => (noAlbum ? text.replace("to your album", "to your phone") : text);
+  const scenario = role ? roleScenario(role) : SCENARIOS[client];
+  const base = role ? `/role/${role.slug}/ai` : "/moox/ai";
   const [speaking, setSpeaking] = useState<string | null>(null);
   // Bisu: jawaban tidak dibacakan otomatis (disimpan di browser)
   const [muted, setMuted] = useState(false);
@@ -766,7 +813,7 @@ function MooxAIChat() {
   const [prevDemo, setPrevDemo] = useState<string | null | undefined>(undefined);
   if (demo !== prevDemo) {
     setPrevDemo(demo);
-    setMessages(demoMessages(demo));
+    setMessages(role ? roleMessages(role, demo) : demoMessages(demo, client).map((m) => (m.text ? { ...m, text: local(m.text) } : m)));
     setUserLive(null);
     setAiLive(false);
   }
@@ -774,7 +821,10 @@ function MooxAIChat() {
   useEffect(() => {
     // Scroll only the message list (scrollIntoView would also scroll the app frame).
     const el = listRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (!el) return;
+    // Berhenti di awal giliran user terakhir, supaya foto yang ditangkap tetap terlihat di atas jawabannya.
+    const turn = [...el.querySelectorAll<HTMLElement>("[data-turn]")].pop();
+    el.scrollTo({ top: turn ? turn.offsetTop - 16 : el.scrollHeight, behavior: "smooth" });
   }, [messages, userLive, aiLive, listening]);
 
   useEffect(
@@ -791,7 +841,8 @@ function MooxAIChat() {
 
   const push = (m: Omit<Msg, "id">) => setMessages((list) => [...list, { id: nextId(), ...m }]);
 
-  const respond = (item: Flow) => {
+  const respond = (flowItem: Flow) => {
+    const item = { ...flowItem, a: local(flowItem.a) };
     setAiLive(true);
     later(() => {
       setAiLive(false);
@@ -845,7 +896,8 @@ function MooxAIChat() {
       clearTimeout(autostop.current);
       autostop.current = null;
     }
-    const item = flow[stepRef.current % flow.length];
+    const voice = role ? roleFlows(role) : generalFlows(client);
+    const item = voice[stepRef.current % voice.length];
     stepRef.current += 1;
     transcribe(item);
   };
@@ -854,8 +906,11 @@ function MooxAIChat() {
     const text = input.trim();
     if (!text || busy || listening) return;
     setInput("");
+    const i = role ? role.flows.findIndex((f) => f.match.test(text.toLowerCase())) : -1;
+    const item = role && i >= 0 ? roleFlows(role)[i] : replyFor(text, client);
+    if (item.photo) push({ role: "user", kind: "image", src: item.photo });
     push({ role: "user", kind: "text", text });
-    respond(replyFor(text, client));
+    respond(item);
   };
 
   // Capture shortcuts in the composer: ask the glasses to record/take something.
@@ -874,8 +929,8 @@ function MooxAIChat() {
 
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between px-5 pb-2 pt-12">
-        <BackButton fallback="/moox/device" />
-        <h1 className="text-[17px] font-semibold text-ink">Ask MOO</h1>
+        <BackButton fallback={role ? `/role/${role.slug}` : "/moox/device"} />
+        <h1 className={`min-w-0 px-2 text-center font-semibold leading-tight text-ink ${role ? "text-[15px]" : "text-[17px]"}`}>{role?.ai ?? "Ask MOO"}</h1>
         <div className="flex items-center gap-2">
         <button
           type="button"
@@ -906,7 +961,7 @@ function MooxAIChat() {
             // Show the orb avatar on the first AI bubble of each run.
             const showAvatar = !isUser && messages[idx - 1]?.role !== "ai";
             return (
-              <div key={m.id}>
+              <div key={m.id} data-turn={isUser && messages[idx - 1]?.role !== "user" ? "" : undefined}>
               <div className={`flex items-end gap-2 ${isUser ? "justify-end" : "justify-start"}`}>
                 {!isUser && (
                   <span className="w-7 shrink-0">{showAvatar && <Orb size={28} />}</span>
@@ -919,7 +974,7 @@ function MooxAIChat() {
                   >
                     {m.src ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={m.src} alt="" className="h-full w-full object-cover" />
+                      <img src={m.src} alt={isUser ? "Foto dari kacamata" : "Hasil foto"} className="h-full w-full object-cover" />
                     ) : (
                       <div className={`h-full w-full bg-gradient-to-br ${m.tint}`} />
                     )}
@@ -990,7 +1045,7 @@ function MooxAIChat() {
                         key={q}
                         type="button"
                         onClick={() => {
-                          const f = ALL_FOLLOWUPS().find((x) => x.q === q);
+                          const f = [...(role ? roleFlows(role) : []), ...ALL_FOLLOWUPS()].find((x) => x.q === q);
                           if (f) transcribe(f);
                         }}
                         className="flex items-start gap-3 rounded-xl px-1 py-2 text-left text-[14px] text-ink/60 transition hover:text-ink active:scale-[0.99]"
@@ -1008,7 +1063,7 @@ function MooxAIChat() {
 
           {/* live user transcription */}
           {userLive !== null && (
-            <div className="flex justify-end">
+            <div className="flex justify-end" data-turn={messages[messages.length - 1]?.role !== "user" ? "" : undefined}>
               <div className="max-w-[78%] rounded-3xl rounded-br-lg bg-gradient-to-br from-[var(--acc)] to-[var(--acc2)] px-4 py-3 text-[15px] leading-snug text-white">
                 {userLive === "" ? <Dots light /> : userLive}
               </div>
@@ -1032,6 +1087,7 @@ function MooxAIChat() {
             <Orb size={176} active={listening} client={client} />
             <p className="mt-8 text-[18px] font-medium text-ink/45">Hello, Arrad</p>
             <h2 className="mt-1 text-[24px] font-semibold tracking-tight text-ink">How can I help you?</h2>
+            {role && <p className="mt-2 max-w-[280px] text-[13px] leading-snug text-ink/60">{role.name}. {role.desc}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-3 pb-3 pt-8">
@@ -1087,7 +1143,7 @@ function MooxAIChat() {
                     <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
                   </span>
                 </button>
-                <button type="button" onClick={() => capture(flow[2])} disabled={busy || listening} aria-label="Take a photo" className={iconBtn}>
+                <button type="button" onClick={() => capture(generalFlows(client)[2])} disabled={busy || listening} aria-label="Take a photo" className={iconBtn}>
                   <Camera className="h-5 w-5" />
                 </button>
                 <button type="button" onClick={() => capture(audioFlow)} disabled={busy || listening} aria-label="Record audio" className={iconBtn}>
@@ -1129,7 +1185,7 @@ function MooxAIChat() {
         onClose={() => setHistoryOpen(false)}
         onSelect={(d) => {
           setHistoryOpen(false);
-          router.push(`/moox/ai?demo=${d}`);
+          router.push(`${base}?demo=${d}`);
         }}
         onNewChat={() => {
           setHistoryOpen(false);
@@ -1140,7 +1196,7 @@ function MooxAIChat() {
           setUserLive(null);
           setAiLive(false);
           setInput("");
-          if (demo) router.push("/moox/ai");
+          if (demo) router.push(base);
         }}
       />
     </main>
