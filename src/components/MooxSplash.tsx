@@ -23,6 +23,8 @@ export default function MooxSplash({
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
+    // Di papan preview splash harus diam, bukan pindah sendiri ke Welcome.
+    if (new URLSearchParams(window.location.search).has("preview")) return;
     const t1 = setTimeout(() => setLeaving(true), HOLD_MS);
     const t2 = setTimeout(() => router.replace(next), HOLD_MS + FADE_MS);
     return () => {

@@ -1,125 +1,14 @@
 "use client";
 
+import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
-import { getRoles, type Role } from "@/data/roles";
-import { getKlien, KLIEN, splitKlien, withKlien, type ClientId } from "@/lib/klien";
-
-type Page = { href: string; label: string; /** halaman album atau artikel */ album?: boolean };
-type Category = { title: string; pages: Page[] };
-
-const mooxSections: Category[] = [
-  {
-    title: "Login",
-    pages: [
-      { href: "/moox", label: "Splash Screen" },
-      { href: "/onboarding/login", label: "Welcome" },
-      { href: "/onboarding/login?step=phone", label: "Phone Number" },
-      { href: "/onboarding/login?step=otp", label: "OTP Verification" },
-      { href: "/onboarding/register", label: "Sign Up" },
-      { href: "/onboarding/register/success", label: "Sign Up Success" },
-    ],
-  },
-  {
-    title: "Onboarding",
-    pages: [
-      { href: "/moox/connect", label: "No Glasses Found" },
-      { href: "/moox/pairing", label: "Connect (Permissions)" },
-      { href: "/moox/searching", label: "Searching" },
-      { href: "/moox/searching?result=notfound", label: "Not Found" },
-      { href: "/moox/connected", label: "Connected" },
-    ],
-  },
-  {
-    title: "Device",
-    pages: [
-      { href: "/moox/device", label: "Dashboard" },
-      { href: "/moox/album", label: "Album", album: true },
-      { href: "/moox/devices", label: "My Devices" },
-      { href: "/profile", label: "Profile / Settings" },
-      { href: "/moox/album?album=empty", label: "Album (Empty)", album: true },
-      { href: "/moox/explore/pov-videos", label: "Explore Article", album: true },
-      { href: "/moox/device?state=disconnected", label: "Disconnected" },
-      { href: "/moox/device?album=empty", label: "Empty Album", album: true },
-    ],
-  },
-  {
-    title: "AI Chat",
-    pages: [
-      { href: "/moox/ai", label: "Empty State" },
-      { href: "/moox/ai?demo=text", label: "Pertanyaan Text" },
-      { href: "/moox/ai?demo=foto", label: "Action Request Foto" },
-      { href: "/moox/ai?demo=analisa", label: "Analisa Foto" },
-    ],
-  },
-  {
-    title: "Battery",
-    pages: [
-      { href: "/moox/device?battery=low", label: "Battery Low" },
-      { href: "/moox/device?battery=charging", label: "Battery Charging" },
-      { href: "/moox/device?battery=empty", label: "Battery Empty" },
-    ],
-  },
-  {
-    title: "Notifications",
-    pages: [
-      { href: "/moox/device?notif=storage", label: "Storage Full" },
-      { href: "/moox/device?notif=lowbat", label: "Low Battery" },
-      { href: "/moox/device?notif=tready", label: "Import Ready" },
-      { href: "/moox/device?notif=tready&wifi=connected", label: "Import Warning (WiFi On)" },
-      { href: "/moox/device?notif=timporting", label: "Importing" },
-      { href: "/moox/device?notif=tdone", label: "Import Success" },
-      { href: "/moox/device?notif=tfailed", label: "Import Failed" },
-    ],
-  },
-  {
-    title: "Settings",
-    pages: [
-      { href: "/moox/device/settings", label: "Device Settings" },
-      { href: "/moox/device/settings/name", label: "Device Name" },
-      { href: "/moox/device/settings/firmware", label: "Firmware" },
-      { href: "/moox/device/settings/warranty", label: "Warranty Period" },
-      { href: "/moox/device/settings/recording", label: "Recording Settings" },
-      { href: "/moox/device/settings/guide", label: "Device Guide" },
-    ],
-  },
-];
-
-// Obrolan AI yang khusus untuk setiap klien (lihat demoMessages di moox/ai).
-const aiPages: Record<ClientId, Page[]> = {
-  ekspedisi: [
-    { href: "/moox/ai?demo=ek-scan", label: "Scan Resi" },
-    { href: "/moox/ai?demo=ek-receiver", label: "Info Penerima" },
-    { href: "/moox/ai?demo=ek-route", label: "Rute Tercepat" },
-    { href: "/moox/ai?demo=ek-priority", label: "Prioritas Antar" },
-    { href: "/moox/ai?demo=ek-proof", label: "Bukti Pengiriman" },
-  ],
-  byd: [
-    { href: "/moox/ai?demo=byd-id", label: "Identifikasi Mesin" },
-    { href: "/moox/ai?demo=byd-guide", label: "Panduan Mesin" },
-    { href: "/moox/ai?demo=byd-status", label: "Status Mesin" },
-    { href: "/moox/ai?demo=byd-oee", label: "Mesin di Bawah Target" },
-    { href: "/moox/ai?demo=byd-temp", label: "Suhu Oven" },
-    { href: "/moox/ai?demo=byd-schedule", label: "Jadwal Perawatan" },
-  ],
-  janjijiwa: [
-    { href: "/moox/ai?demo=stok", label: "Cek Stok" },
-    { href: "/moox/ai?demo=lokasi", label: "Lokasi Barang" },
-    { href: "/moox/ai?demo=multi", label: "Stok Semua Gudang" },
-    { href: "/moox/ai?demo=layout", label: "Layout Gudang" },
-    { href: "/moox/ai?demo=menipis", label: "Stok Menipis" },
-  ],
-  protelindo: [
-    { href: "/moox/ai?demo=pt-id", label: "Identifikasi BTS" },
-    { href: "/moox/ai?demo=pt-name", label: "Nama Site" },
-    { href: "/moox/ai?demo=pt-vendor", label: "Vendor Perangkat" },
-    { href: "/moox/ai?demo=pt-cabinet", label: "Isi Kabinet" },
-    { href: "/moox/ai?demo=pt-list", label: "Daftar Perangkat" },
-  ],
-  indomaret: [],
-};
+import { dashboardSections, generalSections, roleSections } from "@/data/pages";
+import { getPortal } from "@/data/portal";
+import { getRoles } from "@/data/roles";
+import { KLIEN, splitKlien, withKlien } from "@/lib/klien";
 
 // Sidebar shows the Version 1 Moox screens, split per client type.
 // Alt 1 = the current Moox design; Alt 2 = a new direction (no pages yet).
@@ -128,33 +17,6 @@ const altLabels: Record<Alt, string> = { alt1: "Alt 1", alt2: "Alt 2" };
 // Disembunyikan dulu; ubah ke true untuk menampilkan tombol Alt 1 / Alt 2 lagi.
 const SHOW_ALT_SWITCH: boolean = false;
 const listedKlien = KLIEN.filter((k) => k.listed);
-
-const withPrefix = (slug: string, sections: Category[]): Category[] =>
-  sections.map((c) => ({ ...c, pages: c.pages.map((p) => ({ ...p, href: withKlien(slug, p.href) })) }));
-
-/** Halaman umum satu klien (login, device, pengaturan, dan obrolan AI klien). */
-const generalSections = (slug: string, client: ClientId): Category[] =>
-  withPrefix(
-    slug,
-    mooxSections.map((c) => ({
-      ...c,
-      pages: [...c.pages, ...(c.title === "AI Chat" ? aiPages[client] : [])].filter((p) => !p.album || !getKlien(slug)?.noAlbum),
-    })),
-  );
-
-/** Halaman yang ditangani satu role: dashboard, skenario AI lewat kacamata, dan asisten AI. */
-const roleSections = (slug: string, r: Role): Category[] =>
-  withPrefix(slug, [
-    { title: "Dashboard", pages: [{ href: `/role/${r.slug}`, label: `Dashboard ${r.name}` }] },
-    { title: "Skenario Kacamata", pages: r.features.map((f) => ({ href: `/role/${r.slug}/${f.slug}`, label: f.name })) },
-    {
-      title: "Asisten AI",
-      pages: [
-        { href: `/role/${r.slug}/ai`, label: r.ai },
-        ...r.flows.map((f, i) => ({ href: `/role/${r.slug}/ai?demo=${i + 1}`, label: f.label })),
-      ],
-    },
-  ]);
 
 /** Tingkat sidebar: kategori klien → role (kalau klien punya role) → daftar halaman. */
 type Level = "klien" | "role" | "pages";
@@ -194,17 +56,23 @@ function BackRow({ label, children, onClick }: { label: string; children: React.
 
 export default function PageNav() {
   const pathname = usePathname();
-  const qs = useSearchParams().toString();
+  const params = useSearchParams();
+  const qs = params.toString();
   const current = qs ? `${pathname}?${qs}` : pathname;
   const { slug: activeSlug, path } = splitKlien(pathname);
 
   const klien = listedKlien.find((k) => k.slug === activeSlug);
   const roles = klien ? getRoles(klien.client) : [];
-  const role = roles.find((r) => r.slug === (path.startsWith("/role/") ? path.split("/")[2] : undefined));
+  const onPreview = path === "/preview";
+  // Role dari URL; halaman preview membawanya di ?role= supaya sidebar tetap di role yang sama.
+  const roleSlug = path.startsWith("/role/") ? path.split("/")[2] : onPreview ? params.get("role") : undefined;
+  const role = roles.find((r) => r.slug === roleSlug);
+  const onDashboard = path === "/dashboard";
+  const onUmum = !role && path !== "/role" && !onDashboard && !onPreview;
 
   // Tingkat mengikuti URL. Tombol kembali hanya menaikkan tingkat sidebar tanpa pindah halaman, dan
   // berlaku selama masih di klien/role yang sama; begitu yang lain dibuka, sidebar mengikuti URL lagi.
-  const place = `${activeSlug}/${role?.slug ?? (path === "/role" ? "role" : "umum")}`;
+  const place = `${activeSlug}/${role?.slug ?? (path === "/role" ? "role" : onDashboard ? "dashboard" : onPreview ? "preview" : "umum")}`;
   const [manual, setManual] = useState<{ place: string; level: Level } | null>(null);
   const urlLevel: Level = !klien ? "klien" : roles.length > 0 && path === "/role" ? "role" : "pages";
   const level = klien && manual?.place === place ? manual.level : urlLevel;
@@ -247,15 +115,33 @@ export default function PageNav() {
         <nav key={place} aria-label={`Halaman ${role?.name ?? klien.label}`} data-client={klien.client} className="flex min-h-0 flex-1 flex-col">
           {roles.length > 0 ? (
             <BackRow label="Kembali ke daftar role" onClick={() => go("role")}>
-              {role ? `${role.no} ${role.name}` : "Halaman Umum"}
+              {role ? `${role.no} ${role.name}` : onDashboard ? "Dashboard Web" : onPreview ? "Preview Halaman" : "Halaman Umum"}
             </BackRow>
           ) : (
             <BackRow label="Kembali ke kategori klien" onClick={() => go("klien")}>
               {klien.label}
             </BackRow>
           )}
+          <Link
+            href={withKlien(klien.slug, role ? `/preview?role=${role.slug}` : "/preview")}
+            aria-current={onPreview ? "page" : undefined}
+            className={`mt-2 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+              onPreview ? "bg-[var(--acc)] text-white" : "bg-[var(--tint)] text-[var(--acc)] hover:opacity-85"
+            }`}
+          >
+            <LayoutGrid className="h-4 w-4 shrink-0" strokeWidth={2} />
+            Preview semua halaman
+          </Link>
           <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-            {(role ? roleSections(klien.slug, role) : generalSections(klien.slug, klien.client)).map((section) => (
+            {(role
+              ? roleSections(klien.slug, role)
+              : roles.length > 0
+                ? // Klien dengan role: dashboard web dibuka dari daftar role, terpisah dari halaman umum
+                  onDashboard
+                  ? dashboardSections(klien.slug, klien.client)
+                  : generalSections(klien.slug, klien.client)
+                : [...dashboardSections(klien.slug, klien.client), ...generalSections(klien.slug, klien.client)]
+            ).map((section) => (
               <div key={section.title}>
                 <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-neutral-500">{section.title}</p>
                 <div className="flex flex-col gap-0.5">
@@ -294,11 +180,16 @@ export default function PageNav() {
                 </MenuRow>
               );
             })}
-            <div className="mt-2 border-t border-black/10 pt-2 dark:border-white/10">
+            <div className="mt-2 flex flex-col gap-1 border-t border-black/10 pt-2 dark:border-white/10">
+              {getPortal(klien.client) && (
+                <MenuRow active={onDashboard} href={onDashboard ? current : withKlien(klien.slug, "/dashboard")} onClick={() => onDashboard && go("pages")}>
+                  Dashboard Web
+                </MenuRow>
+              )}
               <MenuRow
-                active={!role && path !== "/role"}
-                href={!role && path !== "/role" ? current : withKlien(klien.slug, "/moox/device")}
-                onClick={() => !role && path !== "/role" && go("pages")}
+                active={onUmum}
+                href={onUmum ? current : withKlien(klien.slug, "/moox/device")}
+                onClick={() => onUmum && go("pages")}
               >
                 Halaman Umum
               </MenuRow>

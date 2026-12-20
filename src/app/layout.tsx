@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { DeviceProvider } from "@/components/DeviceProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import PageNav from "@/components/PageNav";
+import AppFrame from "@/components/AppFrame";
 
 const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`;
 
@@ -47,14 +48,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <PageNav />
         </Suspense>
-        {/* App screen — full-screen on mobile, centered mobile-width column on larger screens */}
+        {/* App screen: full-screen on mobile, centered mobile-width column on larger screens; dashboard web is full width */}
         <ThemeProvider>
-          <div className="relative mx-auto h-screen w-full max-w-[402px] overflow-hidden bg-card">
-            <div className="no-scrollbar absolute inset-0 overflow-y-auto overflow-x-hidden">
-              <DeviceProvider>{children}</DeviceProvider>
-            </div>
-            <BottomNav />
-          </div>
+          <AppFrame nav={<BottomNav />}>
+            <DeviceProvider>{children}</DeviceProvider>
+          </AppFrame>
         </ThemeProvider>
       </body>
     </html>

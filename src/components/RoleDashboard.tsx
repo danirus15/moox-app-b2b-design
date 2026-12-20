@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Glasses } from "lucide-react";
+import { Glasses, LayoutGrid } from "lucide-react";
 import Link from "@/components/KlienLink";
 import { ChevronRightIcon } from "@/components/icons";
 import RoleIcon from "@/components/RoleIcon";
@@ -40,6 +40,16 @@ export function RoleCard({ role }: { role: Role }) {
             <span className="block text-[13px] font-semibold">{role.ai}</span>
             <span className="block text-[12px] leading-snug text-white/85">{role.desc}</span>
           </span>
+        </Link>
+        <Link
+          href={`/preview?role=${role.slug}`}
+          className="mt-2 flex items-center gap-2.5 rounded-2xl bg-white/12 px-2.5 py-2.5 transition hover:bg-white/20 active:scale-[0.99]"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+            <LayoutGrid className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <span className="min-w-0 flex-1 text-[13px] font-semibold">Preview semua halaman</span>
+          <ChevronRightIcon className="h-5 w-5 shrink-0 text-white/70" />
         </Link>
       </div>
 
