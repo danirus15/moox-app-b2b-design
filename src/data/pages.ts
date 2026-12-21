@@ -1,9 +1,9 @@
 import { getPortal, portalHref } from "@/data/portal";
 import type { Role } from "@/data/roles";
-import { getKlien, withKlien, type ClientId } from "@/lib/klien";
+import { withKlien, type ClientId } from "@/lib/klien";
 
 /** Daftar halaman demo, dipakai sidebar (PageNav) dan preview semua halaman. */
-export type Page = { href: string; label: string; /** halaman album atau artikel */ album?: boolean };
+export type Page = { href: string; label: string };
 export type Category = { title: string; pages: Page[] };
 
 const mooxSections: Category[] = [
@@ -32,13 +32,9 @@ const mooxSections: Category[] = [
     title: "Device",
     pages: [
       { href: "/moox/device", label: "Dashboard" },
-      { href: "/moox/album", label: "Album", album: true },
       { href: "/moox/devices", label: "My Devices" },
       { href: "/profile", label: "Profile / Settings" },
-      { href: "/moox/album?album=empty", label: "Album (Empty)", album: true },
-      { href: "/moox/explore/pov-videos", label: "Explore Article", album: true },
       { href: "/moox/device?state=disconnected", label: "Disconnected" },
-      { href: "/moox/device?album=empty", label: "Empty Album", album: true },
     ],
   },
   {
@@ -126,7 +122,7 @@ export const generalSections = (slug: string, client: ClientId): Category[] =>
     slug,
     mooxSections.map((c) => ({
       ...c,
-      pages: [...c.pages, ...(c.title === "AI Chat" ? aiPages[client] : [])].filter((p) => !p.album || !getKlien(slug)?.noAlbum),
+      pages: [...c.pages, ...(c.title === "AI Chat" ? aiPages[client] : [])],
     })),
   );
 

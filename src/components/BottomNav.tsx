@@ -56,7 +56,6 @@ export default function BottomNav() {
     pathname.startsWith("/loyalty") ||
     pathname.startsWith("/role") ||
     pathname.startsWith("/moox") || // Version 1 (Moox only) runs without the bottom nav
-    pathname.startsWith("/moox/explore") ||
     pathname.startsWith("/whats-new/")
   )
     return null;

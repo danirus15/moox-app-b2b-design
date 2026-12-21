@@ -12,18 +12,6 @@ import ParcelList from "@/components/ParcelList";
 import TowerList from "@/components/TowerList";
 import StoreShelves from "@/components/StoreShelves";
 import { CLIENT_LOGO, isIndustrial, useClient, useKlienRouter, useRole } from "@/lib/client";
-import {
-  AlbumEmpty,
-  AlbumFilters,
-  AlbumGrid,
-  MediaViewer,
-  filterGroups,
-  flatten,
-  groups,
-  pillShadow,
-  type Filter,
-} from "@/components/MooxAlbum";
-import { articles } from "@/data/articles";
 import DeviceNotifications, { type NotifState } from "@/components/DeviceNotifications";
 import { useDevice } from "@/components/DeviceProvider";
 import {
@@ -51,7 +39,6 @@ function MooxDevicePage() {
   const role = useRole();
   const home = role ? `/role/${role.slug}` : "/moox/device";
   const router = useKlienRouter();
-  const [active, setActive] = useState<Filter>("all");
   const [deviceIndex, setDeviceIndex] = useState(0);
   const [connecting, setConnecting] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -70,7 +57,6 @@ function MooxDevicePage() {
   };
   const searchParams = useSearchParams();
   const preview = searchParams.get("state") === "disconnected";
-  const emptyAlbum = searchParams.get("album") === "empty";
   const notifParam = searchParams.get("notif") ?? "";
   const notif = (
     ["storage", "lowbat", "tready", "timporting", "tdone", "tfailed"].includes(
@@ -87,14 +73,10 @@ function MooxDevicePage() {
     batteryParam === "empty" ? 0 : batteryParam === "low" ? 18 : battery;
   const [headerH, setHeaderH] = useState(0);
   const [compactH, setCompactH] = useState(0);
-  const [viewer, setViewer] = useState<number | null>(null);
   const [showTip, setShowTip] = useState(true);
-  const [albumStuck, setAlbumStuck] = useState(false);
-  const [albumTab, setAlbumTab] = useState<"album" | "explore">("album");
   const headerRef = useRef<HTMLDivElement>(null);
   const compactRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
-  const albumRef = useRef<HTMLElement>(null);
   const threshold = useRef(260);
   const ticking = useRef(false);
 
@@ -106,7 +88,7 @@ function MooxDevicePage() {
     return () => clearTimeout(t);
   }, []);
 
-  // Measure the sticky header + compact card so the album header can pin below them.
+  // Measure the sticky header + compact card so the list header can pin below them.
   useLayoutEffect(() => {
     if (headerRef.current) setHeaderH(headerRef.current.offsetHeight);
     setCompactH(showConnected && compactRef.current ? compactRef.current.offsetHeight : 0);
@@ -126,21 +108,11 @@ function MooxDevicePage() {
     requestAnimationFrame(() => {
       const t = threshold.current;
       setCollapsed((prev) => (prev ? top > t - 60 : top > t));
-      if (albumRef.current) {
-        setAlbumStuck(top >= albumRef.current.offsetTop - (headerH + compactH));
-      }
       ticking.current = false;
     });
   };
 
-  const sourceGroups = emptyAlbum ? [] : groups;
-  const albumEmpty = sourceGroups.length === 0;
-  const visible = filterGroups(sourceGroups, active);
-
   const compact = showConnected && collapsed;
-
-  // Flat list of the currently-visible media for the swipeable viewer.
-  const flat = flatten(visible);
 
   return (
     <main className="relative isolate flex h-full flex-col overflow-clip bg-[var(--pg)] dark:bg-[#050d26]">
@@ -416,11 +388,6 @@ function MooxDevicePage() {
           <img src="/img/icon-ai.webp" alt="MOOX AI" className="w-20 drop-shadow-[0_8px_20px_rgb(var(--acc-rgb)_/_0.45)]" />
         </Link>
       </div>
-
-      {/* media viewer — tap a tile, swipe / arrows to move */}
-      {viewer !== null && (
-        <MediaViewer flat={flat} viewer={viewer} onChange={setViewer} onClose={() => setViewer(null)} />
-      )}
     </main>
   );
 }

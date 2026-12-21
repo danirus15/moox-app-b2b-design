@@ -25,10 +25,9 @@ import {
   CornerDownRight,
 } from "lucide-react";
 import type { Role } from "@/data/roles";
-import { getKlien } from "@/lib/klien";
 import BackButton from "@/components/BackButton";
 import MooxBackground from "@/components/MooxBackground";
-import { CLIENT_LOGO, isIndustrial, useClient, type ClientId, useKlienRouter, useKlienSlug, useRole } from "@/lib/client";
+import { CLIENT_LOGO, isIndustrial, useClient, type ClientId, useKlienRouter, useRole } from "@/lib/client";
 
 type Msg = {
   id: number;
@@ -72,7 +71,7 @@ const generalFlows = (client: ClientId): Flow[] => [
   {
     photo: null,
     q: "Take a photo of the view in front of me.",
-    a: "Here's the photo 📸 I've saved it to your album.",
+    a: "Here's the photo 📸 I've saved it to your phone.",
     image: "from-amber-400 to-orange-600",
   },
 ];
@@ -81,7 +80,7 @@ const generalFlows = (client: ClientId): Flow[] => [
 const videoFlow: Flow = {
   photo: null,
   q: "Record a video of what I'm seeing.",
-  a: "Recording done 🎥 I've saved the 15-second clip to your album.",
+  a: "Recording done 🎥 I've saved the 15-second clip to your phone.",
   image: "from-rose-300 to-orange-400",
 };
 
@@ -242,11 +241,11 @@ const machineStatusFlow: Flow = {
 const audioFlow: Flow = {
   photo: null,
   q: "Record audio for 30 seconds.",
-  a: "Recording done 🎙️ I've saved the 30-second audio clip to your album.",
+  a: "Recording done 🎙️ I've saved the 30-second audio clip to your phone.",
 };
 
 const ANALYZE_REPLY =
-  "In this photo I can see a happy golden puppy running toward you on the grass, with your hands reaching out to catch it. The light is bright and the puppy is right in the center. Want me to write a caption or save it to your album?";
+  "In this photo I can see a happy golden puppy running toward you on the grass, with your hands reaching out to catch it. The light is bright and the puppy is right in the center. Want me to write a caption or save it to your phone?";
 
 /** Simple keyword reply for typed questions (demo only). */
 function replyFor(text: string, client: ClientId = "janjijiwa"): Flow {
@@ -413,7 +412,7 @@ function demoMessages(demo: string | null, client: ClientId): Msg[] {
         { id: nextId(), role: "user", kind: "text", text: generalFlows(client)[2].q },
         { id: nextId(), role: "ai", kind: "text", text: "Sure! Taking the photo now 📸" },
         { id: nextId(), role: "ai", kind: "image", src: "/img/album/ugc-3.webp" },
-        { id: nextId(), role: "ai", kind: "text", text: "Saved to your album." },
+        { id: nextId(), role: "ai", kind: "text", text: "Saved to your phone." },
       ];
     case "analisa":
       return [
@@ -761,9 +760,6 @@ function MooxAIChat() {
   const demo = searchParams.get("demo");
   const client = useClient();
   const role = useRole();
-  // Klien tanpa album: hasil foto, video, dan audio disimpan ke HP
-  const noAlbum = getKlien(useKlienSlug())?.noAlbum;
-  const local = (text: string) => (noAlbum ? text.replace("to your album", "to your phone") : text);
   const scenario = role ? roleScenario(role) : SCENARIOS[client];
   const base = role ? `/role/${role.slug}/ai` : "/moox/ai";
   const [speaking, setSpeaking] = useState<string | null>(null);
@@ -813,7 +809,7 @@ function MooxAIChat() {
   const [prevDemo, setPrevDemo] = useState<string | null | undefined>(undefined);
   if (demo !== prevDemo) {
     setPrevDemo(demo);
-    setMessages(role ? roleMessages(role, demo) : demoMessages(demo, client).map((m) => (m.text ? { ...m, text: local(m.text) } : m)));
+    setMessages(role ? roleMessages(role, demo) : demoMessages(demo, client));
     setUserLive(null);
     setAiLive(false);
   }
@@ -841,8 +837,7 @@ function MooxAIChat() {
 
   const push = (m: Omit<Msg, "id">) => setMessages((list) => [...list, { id: nextId(), ...m }]);
 
-  const respond = (flowItem: Flow) => {
-    const item = { ...flowItem, a: local(flowItem.a) };
+  const respond = (item: Flow) => {
     setAiLive(true);
     later(() => {
       setAiLive(false);
