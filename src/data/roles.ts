@@ -16,7 +16,7 @@ export type RoleBoard = {
 export type Feature = {
   slug: string;
   name: string;
-  scene: "sorting" | "verify" | "damage" | "loading" | "picking" | "handover" | "inspect" | "sop" | "defect" | "repair" | "safety";
+  scene: "sorting" | "verify" | "damage" | "loading" | "picking" | "handover" | "inspect" | "sop" | "defect" | "repair" | "safety" | "locate" | "count" | "restock";
   tone: Tone;
   /** Kalimat yang diucapkan MOO dan tampil di lensa */
   say: string;
@@ -498,7 +498,243 @@ const BYD_ROLES: Role[] = [
   },
 ];
 
-export const ROLES: Partial<Record<ClientId, Role[]>> = { ekspedisi: EKSPEDISI_ROLES, byd: BYD_ROLES };
+const GUDANG_ROLES: Role[] = [
+  {
+    slug: "warehouse-staff",
+    no: "01",
+    name: "Warehouse Staff",
+    ai: "AI Storage Locator",
+    desc: "Mencari lokasi penyimpanan bahan baku dan barang.",
+    cards: [
+      { title: "Find This Item", body: "See which rack this item is stored on" },
+      { title: "Where to Store It", body: "Find an empty spot for incoming goods" },
+    ],
+    features: [
+      {
+        slug: "ai-storage-locator",
+        name: "AI Storage Locator",
+        scene: "locate",
+        tone: "acc",
+        say: "Espresso House Blend ada di Rak A3, baris 2 dari bawah. Rutenya saya tampilkan di lensa.",
+        facts: [["Barang", "Espresso House Blend (KP-003)"], ["Lokasi", "Rak A3, baris 2"], ["Stok", "96 kg"], ["Jarak", "18 m dari kamu"]],
+        action: { label: "Tandai barang diambil", done: "Pengambilan tercatat di sistem" },
+      },
+    ],
+    flows: [
+      { label: "Cari Lokasi Barang", photo: "stock-rack", match: /(lokasi|rak|di mana|dimana|cari)/, q: "Di mana barang ini disimpan?", a: "Espresso House Blend (KP-003) ada di Rak A3, Gudang Cikarang, baris 2 dari bawah.\n• Stok 96 kg\n• Jarak 18 m dari posisi kamu\n\nRute ke rak sudah saya tampilkan di lensa." },
+      { label: "Simpan Barang Baru", photo: "rack-aisle", match: /(simpan|taruh|datang|masuk)/, q: "Barang datang, simpan di mana?", a: "Kiriman 120 kg Robusta Temanggung (KP-002):\n• Rak A2 masih muat 60 kg\n• Sisanya ke Rak A4 yang kosong\n• Pakai aturan FIFO, taruh di belakang stok lama\n\nMau saya catat lokasi penyimpanannya?" },
+      { label: "Ambil Pesanan", photo: "warehouse-aisle", match: /(ambil|pesanan|picking|outlet)/, q: "Apa yang harus saya ambil sekarang?", a: "Permintaan Outlet Kemang (RQ-318), 5 barang:\n• Arabika Gayo 10 kg, Rak A1\n• Gula Aren Cair 8 liter, Rak C1\n• Cup 16 oz 500 pcs, Rak D1\n• Tutup Cup 500 pcs, Rak D1\n• Sedotan 500 pcs, Rak D2\n\nUrutan paling dekat: D1, D2, C1, lalu A1." },
+      { label: "Rak Kosong", photo: "rack-full", match: /(kosong|penuh|kapasitas|tempat)/, q: "Rak mana yang masih kosong?", a: "Di Gudang Cikarang:\n• Rak A4: kosong, muat 200 kg\n• Rak B2: terisi 30%\n• Chiller 2: kosong, untuk barang dingin\n\nRak D1 dan D2 sudah 90% penuh, sebaiknya jangan ditambah." },
+    ],
+    board: {
+      eyebrow: "Permintaan Pengambilan",
+      place: "Gudang Cikarang",
+      sub: "Janji Jiwa, Kawasan Jababeka, shift pagi",
+      total: "Permintaan",
+      statuses: [
+        { id: "antre", label: "Belum Diambil", tone: "acc" },
+        { id: "proses", label: "Sedang Diambil", tone: "warn" },
+        { id: "selesai", label: "Selesai", tone: "ok" },
+      ],
+      tasks: [
+        { id: "w1", title: "RQ-318 Outlet Kemang", meta: "5 barang · Rak A1, C1, D1, D2", note: "Dijemput kurir pukul 11.00 WIB", status: "proses" },
+        { id: "w2", title: "RQ-319 Outlet Tebet", meta: "3 barang · Rak A3, C2", note: "Sirup Karamel tinggal 9 botol", status: "antre" },
+        { id: "w3", title: "RQ-320 Outlet Bintaro", meta: "4 barang · Chiller 1, Rak D1", note: "Perlu kotak pendingin", status: "antre" },
+        { id: "w4", title: "Penerimaan PO-2208", meta: "24 karton Susu UHT", note: "Menunggu hasil cek mutu", status: "proses" },
+        { id: "w5", title: "RQ-315 Outlet Kuningan", meta: "6 barang · Rak A1, B1, D2", note: "Selesai 08.20 WIB", status: "selesai" },
+      ],
+    },
+  },
+  {
+    slug: "inventory-staff",
+    no: "02",
+    name: "Inventory Staff",
+    ai: "AI Stock Counter",
+    desc: "Cek jumlah stok fisik dan cocokkan dengan sistem.",
+    cards: [
+      { title: "Count This Rack", body: "Count the items in front of you" },
+      { title: "Match With the System", body: "Compare your count with the record" },
+    ],
+    features: [
+      {
+        slug: "ai-stock-count",
+        name: "AI Stock Count",
+        scene: "count",
+        tone: "warn",
+        say: "Hitungan fisik 46 botol, sistem mencatat 48. Ada selisih 2 botol di Rak C2.",
+        facts: [["Barang", "Sirup Hazelnut (PM-002)"], ["Hitungan fisik", "46 botol"], ["Catatan sistem", "48 botol"], ["Selisih", "Kurang 2 botol"]],
+        action: { label: "Catat selisih stok", done: "Selisih tercatat untuk dicek ulang" },
+      },
+    ],
+    flows: [
+      { label: "Hitung Stok Fisik", photo: "syrup", match: /(hitung|fisik|opname|berapa)/, q: "Hitung stok di rak ini.", a: "Rak C2, Sirup Hazelnut (PM-002):\n• Hitungan fisik: 46 botol\n• Catatan sistem: 48 botol\n• Selisih: kurang 2 botol\n\nSelisih terakhir di rak ini 3 minggu lalu. Mau saya catat untuk dicek ulang?" },
+      { label: "Cocokkan dengan Sistem", photo: "stock-check", match: /(cocok|sistem|selisih|akurasi)/, q: "Cocokkan hasil hitungan dengan sistem.", a: "Opname pagi ini, 12 SKU:\n• Cocok: 9 SKU\n• Kurang: Sirup Hazelnut 2 botol, Susu Oat 4 liter\n• Lebih: Sedotan 200 pcs\n\nAkurasi 91%, targetnya 98%. Laporan saya kirim ke Stock Controller." },
+      { label: "Barang Mendekati Kedaluwarsa", photo: "oat-milk", match: /(kedaluwarsa|kadaluarsa|expired|tanggal)/, q: "Ada barang yang mendekati kedaluwarsa?", a: "3 barang perlu diperhatikan:\n• Susu Oat (SS-002): 36 liter, kedaluwarsa 8 Januari 2027\n• Gula Aren Cair (PM-001): 12 liter dari batch Oktober\n• Krimer Kental Manis (SS-003): stok habis, tidak ada yang perlu dicek\n\nSaran: keluarkan Susu Oat lebih dulu ke outlet yang paling ramai." },
+      { label: "Riwayat Opname", photo: "warehouse", match: /(riwayat|terakhir|jadwal|history)/, q: "Kapan opname terakhir di gudang ini?", a: "Opname penuh terakhir 30 November 2026, akurasi 94%.\n• Kategori kopi dan susu dihitung setiap hari\n• Kategori kemasan terakhir dihitung 12 hari lalu\n\nOpname penuh berikutnya dijadwalkan 31 Desember 2026." },
+    ],
+    board: {
+      eyebrow: "Stok Opname",
+      place: "Gudang Cikarang",
+      sub: "12 SKU dihitung pagi ini, akurasi 91%",
+      total: "SKU Dihitung",
+      statuses: [
+        { id: "selisih", label: "Selisih", tone: "bad" },
+        { id: "ulang", label: "Hitung Ulang", tone: "warn" },
+        { id: "cocok", label: "Cocok", tone: "ok" },
+      ],
+      tasks: [
+        { id: "i1", title: "Sirup Hazelnut · PM-002", meta: "Rak C2 · Fisik 46, sistem 48", note: "Kurang 2 botol", status: "selisih" },
+        { id: "i2", title: "Susu Oat · SS-002", meta: "Chiller 1 · Fisik 36, sistem 40", note: "Kurang 4 liter", status: "selisih" },
+        { id: "i3", title: "Sedotan · KM-003", meta: "Rak D2 · Fisik 6.700, sistem 6.500", note: "Lebih 200 pcs, hitung ulang", status: "ulang" },
+        { id: "i4", title: "Arabika Gayo · KP-001", meta: "Rak A1 · 128 kg", note: "Cocok dengan sistem", status: "cocok" },
+        { id: "i5", title: "Cup 16 oz · KM-001", meta: "Rak D1 · 4.200 pcs", note: "Cocok dengan sistem", status: "cocok" },
+        { id: "i6", title: "Gula Aren Cair · PM-001", meta: "Rak C1 · 85 liter", note: "Cocok, batch Oktober dipisah", status: "cocok" },
+      ],
+    },
+  },
+  {
+    slug: "warehouse-checker",
+    no: "03",
+    name: "Warehouse Checker",
+    ai: "AI Outbound Checker",
+    desc: "Verifikasi jumlah dan jenis barang sebelum dikirim.",
+    cards: [
+      { title: "Check This Shipment", body: "Verify the goods against the delivery note" },
+      { title: "Count the Cartons", body: "Make sure the quantity matches" },
+    ],
+    features: [
+      {
+        slug: "ai-outbound-check",
+        name: "AI Outbound Check",
+        scene: "verify",
+        tone: "bad",
+        say: "Satu kardus tidak ada di surat jalan: Sirup Karamel 6 botol. Pisahkan dulu.",
+        facts: [["Surat jalan", "SJ-1182"], ["Tujuan", "Outlet Kemang"], ["Kardus cocok", "7 dari 8"], ["Temuan", "Sirup Karamel 6 botol"]],
+        action: { label: "Pisahkan kardus ini", done: "Kardus tercatat ditahan" },
+      },
+    ],
+    flows: [
+      { label: "Verifikasi Kiriman", photo: "stock-check", match: /(verifikasi|surat jalan|kiriman|cek)/, q: "Cek kiriman ini sebelum dikirim.", a: "Surat jalan SJ-1182, tujuan Outlet Kemang:\n• 7 dari 8 kardus cocok jumlah dan jenisnya\n• 1 kardus berisi Sirup Karamel 6 botol tidak ada di daftar\n\nSaran: pisahkan kardus itu dan konfirmasi ke admin gudang." },
+      { label: "Hitung Jumlah", photo: "rack-full", match: /(jumlah|hitung|berapa|isi)/, q: "Berapa jumlah barang di kiriman ini?", a: "Isi kiriman SJ-1182:\n• Arabika Gayo: 10 kg, sesuai\n• Gula Aren Cair: 8 liter, sesuai\n• Cup 16 oz: 500 pcs, sesuai\n• Tutup Cup: 450 pcs, kurang 50 pcs\n\nKekurangan Tutup Cup bisa diambil dari Rak D1 sekarang." },
+      { label: "Kondisi Kemasan", photo: "damaged", match: /(kemasan|kondisi|rusak|penyok)/, q: "Bagaimana kondisi kemasannya?", a: "Dari 8 kardus:\n• 7 kardus mulus dan tersegel\n• 1 kardus basah di bagian bawah, kemungkinan kena tumpahan\n\nSaran: ganti kardus yang basah sebelum dimuat ke kendaraan." },
+      { label: "Jadwal Kirim", photo: "truck", match: /(jadwal|truk|berangkat|antar)/, q: "Kapan kiriman ini berangkat?", a: "Kiriman hari ini:\n• SJ-1182 Outlet Kemang: berangkat 11.00 WIB\n• SJ-1183 Outlet Tebet: 11.00 WIB, satu kendaraan\n• SJ-1184 Outlet Bintaro: 14.30 WIB, perlu kotak pendingin\n\nSisa waktu 40 menit sebelum kendaraan pertama berangkat." },
+    ],
+    board: {
+      eyebrow: "Pemeriksaan Kiriman",
+      place: "Dok Muat, Gudang Cikarang",
+      sub: "6 surat jalan hari ini",
+      total: "Surat Jalan",
+      statuses: [
+        { id: "tahan", label: "Ditahan", tone: "bad" },
+        { id: "periksa", label: "Belum Diperiksa", tone: "warn" },
+        { id: "siap", label: "Siap Kirim", tone: "ok" },
+      ],
+      tasks: [
+        { id: "c1", title: "SJ-1182 Outlet Kemang", meta: "8 kardus · Berangkat 11.00 WIB", note: "1 kardus di luar daftar", status: "tahan" },
+        { id: "c2", title: "SJ-1183 Outlet Tebet", meta: "5 kardus · Berangkat 11.00 WIB", note: "Tutup Cup kurang 50 pcs", status: "tahan" },
+        { id: "c3", title: "SJ-1184 Outlet Bintaro", meta: "6 kardus · Berangkat 14.30 WIB", note: "Menunggu kotak pendingin", status: "periksa" },
+        { id: "c4", title: "SJ-1185 Outlet Pondok Indah", meta: "4 kardus · Berangkat 14.30 WIB", note: "Belum dibawa ke dok", status: "periksa" },
+        { id: "c5", title: "SJ-1180 Outlet Kuningan", meta: "7 kardus · Berangkat 08.30 WIB", note: "Diperiksa dan sudah dimuat", status: "siap" },
+        { id: "c6", title: "SJ-1181 Outlet Senayan", meta: "3 kardus · Berangkat 08.30 WIB", note: "Diperiksa dan sudah dimuat", status: "siap" },
+      ],
+    },
+  },
+  {
+    slug: "stock-controller",
+    no: "04",
+    name: "Stock Controller",
+    ai: "AI Stock Monitor",
+    desc: "Pantau stok minimum, stok berlebih, dan kebutuhan pengadaan.",
+    cards: [
+      { title: "What's Running Low", body: "See which items are below minimum" },
+      { title: "Plan the Purchase", body: "Draft this week's procurement list" },
+    ],
+    features: [
+      {
+        slug: "ai-stock-monitor",
+        name: "AI Stock Monitor",
+        scene: "restock",
+        tone: "warn",
+        say: "Sirup Karamel tinggal 9 botol, di bawah minimal 20. Cukup untuk 3 hari lagi.",
+        facts: [["Barang", "Sirup Karamel (PM-003)"], ["Stok", "9 botol"], ["Stok minimal", "20 botol"], ["Perkiraan habis", "3 hari"]],
+        action: { label: "Buat permintaan pembelian", done: "Permintaan pembelian PR-0471 dibuat" },
+      },
+    ],
+    flows: [
+      { label: "Stok Menipis", photo: "syrup", match: /(menipis|minimum|minimal|habis)/, q: "Barang apa yang stoknya menipis?", a: "4 barang di bawah stok minimal:\n• Krimer Kental Manis (SS-003): habis, minimal 48 kaleng\n• Sirup Karamel (PM-003): 9 dari 20 botol\n• Susu Oat (SS-002): 36 dari 60 liter\n• Robusta Temanggung (KP-002): 42 dari 80 kg\n\nTiga di antaranya dipakai setiap hari di 12 outlet." },
+      { label: "Stok Berlebih", photo: "rack-full", match: /(berlebih|menumpuk|kelebihan|lambat)/, q: "Ada stok yang berlebih?", a: "2 barang jauh di atas kebutuhan:\n• Sedotan (KM-003): 6.500 pcs, cukup untuk 9 minggu\n• Cup 16 oz (KM-001): 4.200 pcs, cukup untuk 5 minggu\n\nSaran: tunda pembelian kemasan bulan ini dan pindahkan 2.000 sedotan ke Gudang Bekasi." },
+      { label: "Usulan Pengadaan", photo: "stock-check", match: /(pengadaan|beli|pesan|purchase)/, q: "Buat usulan pengadaan minggu ini.", a: "Usulan pengadaan PR-0471:\n• Krimer Kental Manis: 96 kaleng\n• Sirup Karamel: 36 botol\n• Susu Oat: 120 liter\n• Robusta Temanggung: 100 kg\n\nPemasok biasa bisa kirim dalam 3 hari kerja. Mau saya kirim ke bagian pembelian?" },
+      { label: "Stok Antar Gudang", photo: "warehouse", match: /(gudang lain|bekasi|tangerang|transfer)/, q: "Gudang lain masih punya stok ini?", a: "Sirup Karamel:\n• Cikarang: 9 botol\n• Bekasi: 26 botol\n• Tangerang: 22 botol\n\nBekasi bisa kirim 12 botol hari ini dan sampai besok pagi, lebih cepat daripada menunggu pembelian." },
+    ],
+    board: {
+      eyebrow: "Pemantauan Stok",
+      place: "3 Gudang Janji Jiwa",
+      sub: "Cikarang, Bekasi, Tangerang · 12 SKU",
+      total: "SKU Dipantau",
+      statuses: [
+        { id: "habis", label: "Habis", tone: "bad" },
+        { id: "menipis", label: "Menipis", tone: "warn" },
+        { id: "aman", label: "Aman", tone: "ok" },
+      ],
+      tasks: [
+        { id: "s1", title: "Krimer Kental Manis · SS-003", meta: "Rak B1 · 0 dari 48 kaleng", note: "Habis sejak kemarin sore", status: "habis" },
+        { id: "s2", title: "Sirup Karamel · PM-003", meta: "Rak C2 · 9 dari 20 botol", note: "Cukup untuk 3 hari", status: "menipis" },
+        { id: "s3", title: "Susu Oat · SS-002", meta: "Chiller 1 · 36 dari 60 liter", note: "Cukup untuk 5 hari", status: "menipis" },
+        { id: "s4", title: "Robusta Temanggung · KP-002", meta: "Rak A2 · 42 dari 80 kg", note: "Pengiriman pemasok 3 hari kerja", status: "menipis" },
+        { id: "s5", title: "Sedotan · KM-003", meta: "Rak D2 · 6.500 pcs", note: "Berlebih, cukup untuk 9 minggu", status: "aman" },
+        { id: "s6", title: "Arabika Gayo · KP-001", meta: "Rak A1 · 128 dari 80 kg", note: "Aman sampai 2 minggu ke depan", status: "aman" },
+      ],
+    },
+  },
+  {
+    slug: "quality-control",
+    no: "05",
+    name: "Quality Control Staff",
+    ai: "AI Material Inspector",
+    desc: "Memeriksa kualitas bahan baku dan kondisi kemasan.",
+    cards: [
+      { title: "Inspect This Delivery", body: "Check the packaging of incoming goods" },
+      { title: "Check Material Quality", body: "See if this raw material meets the standard" },
+    ],
+    features: [
+      {
+        slug: "ai-material-inspection",
+        name: "AI Material Inspection",
+        scene: "damage",
+        tone: "bad",
+        say: "Kardus ini penyok dan segelnya terbuka. Pisahkan, jangan masuk rak.",
+        facts: [["Barang", "Susu UHT Full Cream (SS-001)"], ["Kiriman", "PO-2208, 24 karton"], ["Temuan", "1 karton penyok, segel terbuka"], ["Tindakan", "Pisahkan untuk retur"]],
+        action: { label: "Catat temuan dan foto", done: "Temuan tercatat untuk retur" },
+      },
+    ],
+    flows: [
+      { label: "Periksa Kemasan", photo: "damaged", match: /(kemasan|kardus|penyok|rusak)/, q: "Periksa kondisi kemasan ini.", a: "Karton Susu UHT Full Cream (SS-001), kiriman PO-2208:\n• 1 dari 24 karton penyok di sudut dan segelnya terbuka\n• Isinya tidak bocor\n• 23 karton lain mulus\n\nSaran: pisahkan karton itu untuk retur ke pemasok." },
+      { label: "Kualitas Bahan Baku", photo: "stock-check", match: /(kualitas|bahan|biji|mutu)/, q: "Periksa kualitas bahan baku ini.", a: "Biji Kopi Arabika Gayo (KP-001), pemasok Gayo Mandiri:\n• Kadar air 11,8%, standar 10 sampai 12%\n• Biji pecah 2,4%, standar maksimal 5%\n• Warna dan aroma sesuai\n\nHasil: lolos, boleh masuk Rak A1." },
+      { label: "Tanggal Kedaluwarsa", photo: "oat-milk", match: /(kedaluwarsa|kadaluarsa|expired|tanggal)/, q: "Cek tanggal kedaluwarsa barang ini.", a: "Susu Oat (SS-002), 36 liter:\n• Batch OM-1124, kedaluwarsa 8 Januari 2027\n• Sisa 18 hari\n• Standar minimal saat diterima: 60 hari\n\nBatch ini sudah lama di rak, dahulukan keluar ke outlet." },
+      { label: "Laporan Mutu", photo: "warehouse", match: /(laporan|rekap|retur|pemasok)/, q: "Buat laporan mutu hari ini.", a: "Rekap sampai 11.00 WIB:\n• Kiriman diperiksa: 4 PO, 96 karton\n• Lolos: 92 karton\n• Retur: 3 karton penyok dari PO-2208\n• Ditahan: 1 karton menunggu cek ulang\n\nPemasok dengan temuan terbanyak bulan ini: Mitra Dairy, 7 karton." },
+    ],
+    board: {
+      eyebrow: "Pemeriksaan Mutu",
+      place: "Area Terima, Gudang Cikarang",
+      sub: "4 kiriman, 96 karton diperiksa",
+      total: "Karton Diperiksa",
+      statuses: [
+        { id: "retur", label: "Retur", tone: "bad" },
+        { id: "tahan", label: "Ditahan", tone: "warn" },
+        { id: "lolos", label: "Lolos", tone: "ok" },
+      ],
+      tasks: [
+        { id: "k1", title: "PO-2208 Susu UHT", meta: "Mitra Dairy · 24 karton", note: "3 karton penyok, segel terbuka", status: "retur" },
+        { id: "k2", title: "PO-2210 Susu Oat", meta: "Mitra Dairy · 12 karton", note: "Sisa umur simpan 18 hari", status: "tahan" },
+        { id: "k3", title: "PO-2205 Arabika Gayo", meta: "Gayo Mandiri · 20 karung", note: "Kadar air 11,8%, sesuai standar", status: "lolos" },
+        { id: "k4", title: "PO-2206 Gula Aren Cair", meta: "Aren Nusantara · 18 jeriken", note: "Segel utuh, warna sesuai", status: "lolos" },
+        { id: "k5", title: "PO-2207 Cup dan Tutup", meta: "Kemas Prima · 30 karton", note: "Ukuran dan cetakan sesuai", status: "lolos" },
+      ],
+    },
+  },
+];
+
+export const ROLES: Partial<Record<ClientId, Role[]>> = { ekspedisi: EKSPEDISI_ROLES, byd: BYD_ROLES, janjijiwa: GUDANG_ROLES };
 
 export const getRoles = (client: ClientId): Role[] => ROLES[client] ?? [];
 export const getRole = (client: ClientId, slug: unknown): Role | undefined => getRoles(client).find((r) => r.slug === slug);

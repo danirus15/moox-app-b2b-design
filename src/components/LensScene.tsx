@@ -181,6 +181,46 @@ export default function LensScene({ scene, hl }: { scene: Feature["scene"]; hl: 
           <Tag x={128} y={184} hl={hl} w={136}>1 · Tumpahan oli</Tag>
         </>
       )}
+      {scene === "locate" && (
+        <>
+          {/* lorong gudang, rute ke rak disorot */}
+          <path d="M20 268h320" {...line} opacity=".3" />
+          <path d="M26 64v180l92-34V96ZM334 64v180l-92-34V96" {...line} opacity=".4" />
+          <path d="m26 124 92 20M26 184l92 14M334 124l-92 20M334 184l-92 14" {...line} opacity=".28" />
+          <path d="m242 144 92-20v60l-92 14Z" fill={hl} opacity=".22" />
+          <path d="m242 144 92-20v60l-92 14Z" {...mark} />
+          <path d="M178 268v-28c0-28 24-44 58-52" {...mark} strokeDasharray="8 7" />
+          <path d="m224 176 14 10-16 10" {...mark} />
+          <Tag x={262} y={102} hl={hl} w={140}>Rak A3 · baris 2</Tag>
+        </>
+      )}
+      {scene === "count" && (
+        <>
+          {/* rak dihitung: satu kotak disorot karena jumlahnya beda */}
+          <path d="M40 60h280v200H40ZM40 128h280M40 196h280M180 60v200" {...line} opacity=".4" />
+          {[[110, 70], [250, 70], [110, 138], [110, 206], [250, 206]].map(([x, y]) => (
+            <Box key={`${x}-${y}`} x={x} y={y} s={0.4} />
+          ))}
+          <rect x="180" y="128" width="140" height="68" fill={hl} opacity=".2" />
+          <rect x="180" y="128" width="140" height="68" {...mark} />
+          <Box x={250} y={138} s={0.4} />
+          <Tag x={250} y={112} hl={hl} w={158}>Fisik 46 · Sistem 48</Tag>
+        </>
+      )}
+      {scene === "restock" && (
+        <>
+          {/* rak hampir kosong, sisa stok disorot */}
+          <path d="M40 72h280v180H40ZM40 132h280M40 192h280M180 72v180" {...line} opacity=".4" />
+          <Box x={110} y={82} s={0.38} />
+          <Box x={250} y={82} s={0.38} />
+          <Box x={110} y={142} s={0.38} />
+          <Box x={110} y={202} s={0.38} />
+          <rect x="180" y="132" width="140" height="60" fill={hl} opacity=".18" />
+          <rect x="180" y="132" width="140" height="60" {...mark} strokeDasharray="8 7" />
+          <Box x={214} y={152} s={0.3} />
+          <Tag x={250} y={118} hl={hl} w={162}>Sisa 9, minimal 20</Tag>
+        </>
+      )}
     </svg>
   );
 }
