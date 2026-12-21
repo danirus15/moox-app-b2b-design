@@ -16,7 +16,7 @@ export type RoleBoard = {
 export type Feature = {
   slug: string;
   name: string;
-  scene: "sorting" | "verify" | "damage" | "loading" | "picking" | "handover" | "inspect" | "sop" | "defect" | "repair" | "safety" | "locate" | "count" | "restock";
+  scene: "sorting" | "verify" | "damage" | "loading" | "picking" | "handover" | "inspect" | "sop" | "defect" | "repair" | "safety" | "locate" | "count" | "restock" | "tower" | "cabinet" | "power" | "climb";
   tone: Tone;
   /** Kalimat yang diucapkan MOO dan tampil di lensa */
   say: string;
@@ -734,7 +734,201 @@ const GUDANG_ROLES: Role[] = [
   },
 ];
 
-export const ROLES: Partial<Record<ClientId, Role[]>> = { ekspedisi: EKSPEDISI_ROLES, byd: BYD_ROLES, janjijiwa: GUDANG_ROLES };
+const LAPANGAN_ROLES: Role[] = [
+  {
+    slug: "site-technician",
+    no: "01",
+    name: "Site Technician",
+    ai: "AI Site Technician",
+    desc: "Perbaikan dan troubleshooting perangkat di site.",
+    cards: [
+      { title: "What's Wrong Here", body: "Find out which device is down" },
+      { title: "Repair Step by Step", body: "Get guided through the fix" },
+    ],
+    features: [
+      {
+        slug: "ai-device-troubleshooting",
+        name: "AI Device Troubleshooting",
+        scene: "cabinet",
+        tone: "warn",
+        say: "RRU sektor 2 tidak aktif. Konektor fiber di port 3 longgar, kencangkan dulu.",
+        facts: [["Site", "BTS Mampang (JKS-0171)"], ["Perangkat", "RRU Huawei 3965, sektor 2"], ["Gejala", "Mati sejak 06.20 WIB"], ["Dugaan", "Konektor fiber port 3"]],
+        action: { label: "Mulai perbaikan", done: "Perbaikan tercatat di tiket" },
+      },
+    ],
+    flows: [
+      { label: "Identifikasi Masalah", photo: "bts-cabinet", match: /(perangkat|kabinet|masalah|kenapa)/, q: "Perangkat apa yang bermasalah di sini?", a: "Kabinet BTS Mampang (JKS-0171):\n• Huawei BBU5900: normal\n• RRU sektor 2: tidak aktif sejak 06.20 WIB\n• Rectifier 48V normal, 4 baterai penuh\n\nAlarm yang muncul: RRU unavailable, kemungkinan di jalur fiber." },
+      { label: "Langkah Perbaikan", photo: "bts-antenna", match: /(langkah|perbaikan|cara|betulkan)/, q: "Pandu langkah perbaikannya.", a: "Perbaikan RRU sektor 2:\n1. Matikan catu daya RRU dari breaker nomor 4.\n2. Buka konektor fiber port 3, bersihkan ujungnya.\n3. Pasang kembali sampai terkunci, lalu kencangkan.\n4. Nyalakan breaker, tunggu 3 menit sampai RRU naik.\n\nTiap langkah saya tampilkan di lensa." },
+      { label: "Riwayat Gangguan", photo: "bts-site", match: /(riwayat|gangguan|sebelumnya|sering)/, q: "Site ini pernah bermasalah apa?", a: "BTS Mampang (JKS-0171), 6 bulan terakhir:\n• Grounding rusak, belum selesai sampai sekarang\n• RRU sektor 2 mati 2 kali, Agustus dan Oktober\n• Uptime 71%, paling rendah di Cluster Jakarta Selatan\n\nPolanya berulang, sebaiknya ganti pigtail fiber sekalian." },
+      { label: "Tiket Hari Ini", photo: "bts-tower", match: /(tiket|tugas|pekerjaan|hari ini)/, q: "Apa tugas saya hari ini?", a: "4 tiket di Cluster Jakarta Selatan:\n• JKS-0171 Mampang: RRU sektor 2 mati, prioritas tinggi\n• JKS-0157 Pancoran: baut flange kendor\n• JKS-0194 Pasar Minggu: korosi ringan di leg\n• JKS-0142 Kebayoran Baru: inspeksi rutin\n\nUrutan paling dekat: Kebayoran Baru, Mampang, Pancoran, lalu Pasar Minggu." },
+    ],
+    board: {
+      eyebrow: "Tiket Pekerjaan",
+      place: "Cluster Jakarta Selatan",
+      sub: "Region Jabodetabek, 6 site",
+      total: "Tiket",
+      statuses: [
+        { id: "tinggi", label: "Prioritas Tinggi", tone: "bad" },
+        { id: "antre", label: "Menunggu", tone: "warn" },
+        { id: "selesai", label: "Selesai", tone: "ok" },
+      ],
+      tasks: [
+        { id: "t1", title: "BTS Mampang · JKS-0171", meta: "800 m · Uptime 71%", note: "RRU sektor 2 mati sejak 06.20 WIB", status: "tinggi" },
+        { id: "t2", title: "BTS Jatiasih · BKS-0226", meta: "Cluster Bekasi · Uptime 64%", note: "Lampu obstruksi mati", status: "tinggi" },
+        { id: "t3", title: "BTS Pancoran · JKS-0157", meta: "1,2 km · Uptime 94%", note: "Baut flange kendor", status: "antre" },
+        { id: "t4", title: "BTS Pasar Minggu · JKS-0194", meta: "1,9 km · Uptime 92%", note: "Korosi ringan di leg", status: "antre" },
+        { id: "t5", title: "BTS Kebayoran Baru · JKS-0142", meta: "350 m · Uptime 99%", note: "Inspeksi rutin selesai 08.10 WIB", status: "selesai" },
+      ],
+    },
+  },
+  {
+    slug: "site-inspector",
+    no: "02",
+    name: "Site Inspector",
+    ai: "AI Site Inspection",
+    desc: "Inspeksi rutin kondisi menara dan area site.",
+    cards: [
+      { title: "Inspect This Tower", body: "Check the tower in front of you" },
+      { title: "Site Condition", body: "Check the fence, ground and access road" },
+    ],
+    features: [
+      {
+        slug: "ai-site-inspection",
+        name: "AI Site Inspection",
+        scene: "tower",
+        tone: "warn",
+        say: "Baut flange di ketinggian 18 m kendor dan ada korosi ringan di leg utara.",
+        facts: [["Site", "BTS Pancoran (JKS-0157)"], ["Menara", "SST 52 m, 4 tenant"], ["Temuan", "Baut flange kendor, korosi ringan"], ["Batas tindak", "7 hari"]],
+        action: { label: "Kirim temuan ke tim", done: "Temuan terkirim ke tim perawatan" },
+      },
+    ],
+    flows: [
+      { label: "Inspeksi Menara", photo: "bts-tower", match: /(menara|tower|inspeksi|periksa)/, q: "Inspeksi menara ini.", a: "BTS Pancoran (JKS-0157), menara SST 52 m, 4 tenant:\n• Baut flange di 18 m kendor, 3 baut\n• Korosi ringan di leg utara\n• Lampu obstruksi dan penangkal petir normal\n\nTingkat temuan: perlu tindakan dalam 7 hari." },
+      { label: "Kondisi Area Site", photo: "bts-site", match: /(area|pagar|rumput|akses)/, q: "Bagaimana kondisi area site ini?", a: "Area site JKS-0157:\n• Pagar utuh, gembok berfungsi\n• Rumput 40 cm, sebaiknya dipangkas bulan ini\n• Penutup bak kontrol tergeletak di tanah\n• Jalan akses bisa dilewati mobil\n\nSaya catat 2 temuan ringan dari area ini." },
+      { label: "Daftar Perangkat", photo: "bts-antenna", match: /(perangkat|inventaris|daftar|tenant)/, q: "Perangkat apa saja yang terpasang di site ini?", a: "Inventaris JKS-0157:\n• 8 antena sektoral untuk 4 tenant\n• 8 RRU, campuran Huawei dan Ericsson\n• 2 BBU dan 1 Baseband\n• 1 rectifier 48V, 4 baterai 100Ah\n• 1 genset 15 kVA\n\nSemuanya cocok dengan database aset, tidak ada perangkat asing." },
+      { label: "Laporan Inspeksi", photo: "bts-cabinet", match: /(laporan|rekap|hasil|kirim)/, q: "Buat laporan inspeksi hari ini.", a: "Laporan sampai 11.20 WIB:\n• Site diperiksa: 3 dari 6\n• Temuan perlu tindakan: 2 (JKS-0157, JKS-0171)\n• Temuan ringan: 3\n• Site sesuai standar: 1\n\nFoto dan titik temuan sudah terlampir, laporan masuk ke dashboard perawatan." },
+    ],
+    board: {
+      eyebrow: "Inspeksi Site",
+      place: "Cluster Jakarta Selatan",
+      sub: "6 site, jadwal inspeksi Desember",
+      total: "Site Diperiksa",
+      statuses: [
+        { id: "tindak", label: "Perlu Tindakan", tone: "bad" },
+        { id: "pantau", label: "Dipantau", tone: "warn" },
+        { id: "sesuai", label: "Sesuai Standar", tone: "ok" },
+      ],
+      tasks: [
+        { id: "n1", title: "BTS Pancoran · JKS-0157", meta: "SST 52 m · 4 tenant", note: "Baut flange kendor di 18 m", status: "tindak" },
+        { id: "n2", title: "BTS Mampang · JKS-0171", meta: "SST 45 m · 3 tenant", note: "Grounding rusak, belum diperbaiki", status: "tindak" },
+        { id: "n3", title: "BTS Pasar Minggu · JKS-0194", meta: "SST 40 m · 2 tenant", note: "Korosi ringan di leg", status: "pantau" },
+        { id: "n4", title: "BTS Cibitung · BKS-0247", meta: "SST 45 m · 3 tenant", note: "Pagar site rusak", status: "pantau" },
+        { id: "n5", title: "BTS Kebayoran Baru · JKS-0142", meta: "SST 42 m · 3 tenant", note: "Diperiksa 2 Desember, bersih", status: "sesuai" },
+        { id: "n6", title: "BTS Tebet Timur · JKS-0163", meta: "SST 32 m · 2 tenant", note: "Diperiksa 28 November, bersih", status: "sesuai" },
+      ],
+    },
+  },
+  {
+    slug: "power-technician",
+    no: "03",
+    name: "Power Technician",
+    ai: "AI Power Monitor",
+    desc: "Perawatan rectifier, baterai, dan genset site.",
+    cards: [
+      { title: "Check the Power", body: "See the rectifier and battery condition" },
+      { title: "Genset Status", body: "Check fuel and running hours" },
+    ],
+    features: [
+      {
+        slug: "ai-power-check",
+        name: "AI Power Check",
+        scene: "power",
+        tone: "bad",
+        say: "Baterai 2 cuma 46% dan tegangannya turun. Cadangan listrik tinggal 40 menit.",
+        facts: [["Site", "BTS Jatiasih (BKS-0226)"], ["Baterai", "4 unit 100Ah, unit 2 lemah"], ["Tegangan", "46,8 V saat berbeban"], ["Cadangan", "40 menit"]],
+        action: { label: "Minta penggantian baterai", done: "Permintaan baterai terkirim" },
+      },
+    ],
+    flows: [
+      { label: "Cek Catu Daya", photo: "bts-cabinet", match: /(catu daya|listrik|baterai|rectifier)/, q: "Cek catu daya site ini.", a: "BTS Jatiasih (BKS-0226):\n• Rectifier 48V bekerja, beban 62%\n• Baterai 1, 3, dan 4: 92 sampai 96%\n• Baterai 2: 46%, tegangan turun saat berbeban\n\nKalau listrik padam sekarang, cadangan cuma 40 menit. Sebaiknya baterai 2 diganti minggu ini." },
+      { label: "Status Genset", photo: "bts-site", match: /(genset|solar|bahan bakar|mesin)/, q: "Bagaimana kondisi genset di sini?", a: "Genset 15 kVA di BKS-0226:\n• Solar 60%, cukup untuk 11 jam\n• Jam operasi 1.240 jam, servis berikutnya di 1.300 jam\n• Uji nyala terakhir 12 Desember 2026, berhasil\n\nSaran: isi solar saat servis supaya sekali jalan." },
+      { label: "Riwayat Listrik Padam", photo: "bts-tower", match: /(padam|mati listrik|pln|riwayat)/, q: "Berapa sering listrik padam di site ini?", a: "BKS-0226, 30 hari terakhir:\n• Listrik PLN padam 7 kali, total 9 jam\n• Genset menyala otomatis 6 kali, 1 kali gagal start\n• Uptime site 64%, paling rendah di Cluster Bekasi\n\nKegagalan start itu yang membuat site sempat mati 2 jam." },
+      { label: "Jadwal Perawatan", photo: "bts-antenna", match: /(jadwal|perawatan|ganti|kapan)/, q: "Kapan baterai site ini harus diganti?", a: "Rencana perawatan catu daya:\n• BKS-0226 baterai 2: ganti minggu ini, umur 4 tahun\n• JKS-0171 baterai 1 dan 2: cek tegangan Januari 2027\n• BGR-0326 rectifier: kalibrasi Februari 2027\n\nStok baterai 100Ah di gudang teknik: 6 unit." },
+    ],
+    board: {
+      eyebrow: "Catu Daya Site",
+      place: "Cluster Bekasi",
+      sub: "4 site, Region Jabodetabek",
+      total: "Site Dipantau",
+      statuses: [
+        { id: "kritis", label: "Kritis", tone: "bad" },
+        { id: "pantau", label: "Dipantau", tone: "warn" },
+        { id: "normal", label: "Normal", tone: "ok" },
+      ],
+      tasks: [
+        { id: "d1", title: "BTS Jatiasih · BKS-0226", meta: "Baterai 2 · 46%", note: "Cadangan tinggal 40 menit", status: "kritis" },
+        { id: "d2", title: "BTS Puncak · BGR-0326", meta: "Genset 15 kVA · Solar 24%", note: "Sering dipakai, feeder putus", status: "kritis" },
+        { id: "d3", title: "BTS Mampang · JKS-0171", meta: "Grounding rusak", note: "Risiko saat petir, cek Januari", status: "pantau" },
+        { id: "d4", title: "BTS Cibitung · BKS-0247", meta: "Rectifier beban 71%", note: "Naik sejak tenant baru masuk", status: "pantau" },
+        { id: "d5", title: "BTS Summarecon · BKS-0211", meta: "Baterai 4 unit · 96%", note: "Uji nyala genset berhasil", status: "normal" },
+        { id: "d6", title: "BTS Harapan Indah · BKS-0239", meta: "Rectifier beban 48%", note: "Tidak ada alarm 30 hari terakhir", status: "normal" },
+      ],
+    },
+  },
+  {
+    slug: "tower-climber",
+    no: "04",
+    name: "Tower Climber",
+    ai: "AI Climb Safety",
+    desc: "Keselamatan kerja di ketinggian dan pemasangan antena.",
+    cards: [
+      { title: "Is It Safe to Climb", body: "Check weather, permit and gear first" },
+      { title: "Find the Anchor Point", body: "See where to clip your lanyard" },
+    ],
+    features: [
+      {
+        slug: "ai-climb-safety",
+        name: "AI Climb Safety",
+        scene: "climb",
+        tone: "acc",
+        say: "Titik jangkar di 24 m aman. Pasang lanyard di sini sebelum naik ke antena sektor 1.",
+        facts: [["Site", "BTS Puncak (BGR-0326)"], ["Ketinggian kerja", "24 m dari 72 m"], ["Angin", "12 km per jam, aman"], ["Izin kerja", "WP-0914 berlaku"]],
+        action: { label: "Mulai pendakian", done: "Pendakian tercatat, tim pemantau diberi tahu" },
+      },
+    ],
+    flows: [
+      { label: "Cek Keselamatan", photo: "bts-tower", match: /(aman|keselamatan|boleh naik|cuaca)/, q: "Aman tidak kalau saya naik sekarang?", a: "Kondisi di BTS Puncak (BGR-0326):\n• Angin 12 km per jam, batas aman 40 km per jam\n• Hujan diperkirakan 14.30 WIB, sisa waktu 2 jam\n• Izin kerja WP-0914 berlaku sampai 17.00 WIB\n• Harness dan lanyard lolos cek visual\n\nAman untuk naik, tapi selesaikan sebelum pukul 14.00 WIB." },
+      { label: "Titik Jangkar", photo: "bts-antenna", match: /(jangkar|anchor|lanyard|kait)/, q: "Di mana titik jangkar yang aman?", a: "Untuk pekerjaan di antena sektor 1:\n• Titik jangkar utama di 24 m, dekat sambungan flange\n• Titik kedua di 26 m untuk perpindahan\n• Jangan pakai rangka di 22 m, ada korosi\n\nSelalu terkait di dua titik saat berpindah." },
+      { label: "Pemasangan Antena", photo: "bts-site", match: /(pasang|antena|azimuth|tilt)/, q: "Pandu pemasangan antena ini.", a: "Antena sektor 1, pengganti unit lama:\n1. Pasang bracket di 24 m, torsi baut 45 Nm.\n2. Atur azimuth 30 derajat, tilt mekanis 4 derajat.\n3. Pasang jumper ke RRU, kencangkan konektor.\n4. Rapikan kabel dengan 4 pengikat per meter.\n\nAngka azimuth dan tilt saya tampilkan di lensa sambil kamu pasang." },
+      { label: "Lapor dari Ketinggian", photo: "bts-cabinet", match: /(lapor|catat|hasil|selesai)/, q: "Catat hasil pekerjaan di atas.", a: "Pekerjaan di BGR-0326 tercatat:\n• Antena sektor 1 terpasang, azimuth 30 derajat, tilt 4 derajat\n• Feeder yang putus diganti 12 m\n• Foto sebelum dan sesudah tersimpan\n• Waktu di ketinggian: 1 jam 20 menit\n\nTim pemantau di bawah sudah diberi tahu kamu mulai turun." },
+    ],
+    board: {
+      eyebrow: "Pekerjaan Ketinggian",
+      place: "BTS Puncak (BGR-0326)",
+      sub: "Menara SST 72 m, Cluster Bogor",
+      total: "Pekerjaan",
+      statuses: [
+        { id: "izin", label: "Menunggu Izin", tone: "warn" },
+        { id: "naik", label: "Dikerjakan", tone: "acc" },
+        { id: "selesai", label: "Selesai", tone: "ok" },
+      ],
+      tasks: [
+        { id: "r1", title: "Ganti feeder putus", meta: "24 m · Sektor 1", note: "Izin WP-0914, angin 12 km per jam", status: "naik" },
+        { id: "r2", title: "Pasang antena sektor 1", meta: "24 m · Azimuth 30 derajat", note: "Menunggu feeder selesai", status: "izin" },
+        { id: "r3", title: "Cek lampu obstruksi", meta: "72 m · Puncak menara", note: "Dikerjakan setelah hujan reda", status: "izin" },
+        { id: "r4", title: "Ganti baut flange", meta: "18 m · JKS-0157 Pancoran", note: "Dijadwalkan besok pagi", status: "izin" },
+        { id: "r5", title: "Rapikan kabel jumper", meta: "20 m · Sektor 3", note: "Selesai 09.40 WIB", status: "selesai" },
+      ],
+    },
+  },
+];
+
+export const ROLES: Partial<Record<ClientId, Role[]>> = {
+  ekspedisi: EKSPEDISI_ROLES,
+  byd: BYD_ROLES,
+  janjijiwa: GUDANG_ROLES,
+  protelindo: LAPANGAN_ROLES,
+};
 
 export const getRoles = (client: ClientId): Role[] => ROLES[client] ?? [];
 export const getRole = (client: ClientId, slug: unknown): Role | undefined => getRoles(client).find((r) => r.slug === slug);

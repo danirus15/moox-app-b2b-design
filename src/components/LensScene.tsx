@@ -221,6 +221,58 @@ export default function LensScene({ scene, hl }: { scene: Feature["scene"]; hl: 
           <Tag x={250} y={118} hl={hl} w={162}>Sisa 9, minimal 20</Tag>
         </>
       )}
+      {scene === "tower" && (
+        <>
+          {/* menara SST dengan antena sektoral, sambungan flange disorot */}
+          <path d="M20 268h320" {...line} opacity=".3" />
+          <path d="M118 268 158 44h44l40 224M128 212h104M138 156h84M146 100h68" {...line} opacity=".45" />
+          <path d="m128 212 104-56M232 212l-104-56M138 156l84-40M222 156l-84-40" {...line} opacity=".22" />
+          <path d="M150 68h-20v34h20ZM210 68h20v34h-20Z" {...line} opacity=".5" />
+          <circle cx="180" cy="156" r="32" fill={hl} opacity=".18" />
+          <circle cx="180" cy="156" r="32" {...mark} strokeDasharray="8 7" />
+          <Tag x={180} y={246} hl={hl} w={172}>Baut flange kendor</Tag>
+        </>
+      )}
+      {scene === "cabinet" && (
+        <>
+          {/* kabinet perangkat BTS, modul yang mati disorot */}
+          <path d="M30 266h300" {...line} opacity=".3" />
+          <path d="M96 56h168v200H96Z" {...line} opacity=".45" />
+          <path d="M112 76h136v36H112ZM112 124h136v36H112ZM112 172h136v30H112ZM112 212h136v30H112Z" {...line} opacity=".3" />
+          <path d="M228 90h12M228 186h12M228 226h12" {...line} opacity=".55" />
+          <rect x="112" y="124" width="136" height="36" fill={hl} opacity=".25" />
+          <rect x="112" y="124" width="136" height="36" {...mark} />
+          <Tag x={180} y={38} hl={hl} w={168}>RRU sektor 2 mati</Tag>
+        </>
+      )}
+      {scene === "power" && (
+        <>
+          {/* rak baterai dan rectifier, baterai lemah disorot */}
+          <path d="M30 266h300" {...line} opacity=".3" />
+          <path d="M60 112h240v126H60ZM60 175h240M180 112v126" {...line} opacity=".45" />
+          {[[70, 124], [190, 124], [70, 187]].map(([x, y]) => (
+            <g key={`${x}-${y}`} {...line} opacity=".35">
+              <rect x={x} y={y} width="100" height="40" rx="4" />
+              <path d={`M${x + 16} ${y + 20}h22M${x + 62} ${y + 20}h22M${x + 73} ${y + 9}v22`} />
+            </g>
+          ))}
+          <rect x="190" y="187" width="100" height="40" rx="4" fill={hl} opacity=".22" />
+          <rect x="190" y="187" width="100" height="40" rx="4" {...mark} />
+          <path d="M206 207h22M252 207h22M263 196v22" {...mark} />
+          <Tag x={240} y={92} hl={hl} w={150}>Baterai 2 · 46%</Tag>
+        </>
+      )}
+      {scene === "climb" && (
+        <>
+          {/* rangka menara dari dekat, titik jangkar disorot */}
+          <path d="M118 268V40M242 268V40M118 92h124M118 150h124M118 208h124" {...line} opacity=".4" />
+          <path d="m118 92 124 58M242 92l-124 58M118 150l124 58M242 150l-124 58" {...line} opacity=".22" />
+          <circle cx="242" cy="92" r="22" fill={hl} opacity=".2" />
+          <circle cx="242" cy="92" r="22" {...mark} />
+          <path d="M242 114v94" {...mark} strokeDasharray="7 6" />
+          <Tag x={234} y={50} hl={hl} w={164}>Titik jangkar aman</Tag>
+        </>
+      )}
     </svg>
   );
 }

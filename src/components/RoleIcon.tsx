@@ -1,5 +1,7 @@
 import {
   BadgeCheck,
+  BatteryCharging,
+  Cable,
   ClipboardCheck,
   ClipboardList,
   Factory,
@@ -7,8 +9,10 @@ import {
   MapPin,
   PackageCheck,
   PackageSearch,
+  RadioTower,
   ScanBarcode,
   ScanSearch,
+  ShieldCheck,
   Split,
   Truck,
   Warehouse,
@@ -32,6 +36,10 @@ const ICONS: Record<string, LucideIcon> = {
   "warehouse-checker": PackageCheck,
   "stock-controller": Warehouse,
   "quality-control": BadgeCheck,
+  "site-technician": Cable,
+  "site-inspector": RadioTower,
+  "power-technician": BatteryCharging,
+  "tower-climber": ShieldCheck,
 };
 
 export default function RoleIcon({ slug, className }: { slug: string; className?: string }) {
