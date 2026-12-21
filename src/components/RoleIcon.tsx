@@ -1,4 +1,4 @@
-import { ClipboardCheck, PackageSearch, ScanBarcode, Split, Truck, Warehouse, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, Factory, HardHat, PackageSearch, ScanBarcode, ScanSearch, Split, Truck, Warehouse, Wrench, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
   "sorting-staff": Split,
@@ -7,6 +7,10 @@ const ICONS: Record<string, LucideIcon> = {
   "outbound-staff": ScanBarcode,
   courier: Truck,
   "warehouse-supervisor": ClipboardCheck,
+  "production-operator": Factory,
+  "qc-inspector": ScanSearch,
+  "maintenance-technician": Wrench,
+  "hse-officer": HardHat,
 };
 
 export default function RoleIcon({ slug, className }: { slug: string; className?: string }) {

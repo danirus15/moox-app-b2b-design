@@ -128,6 +128,59 @@ export default function LensScene({ scene, hl }: { scene: Feature["scene"]; hl: 
           <Tag x={274} y={142} hl={hl} w={100}>2 · Troli</Tag>
         </>
       )}
+      {scene === "sop" && (
+        <>
+          {/* mesin press dari depan, langkah SOP disorot */}
+          <path d="M20 266h320M96 266V74h168v192M96 74h168" {...line} opacity=".4" />
+          <path d="M124 100h112v42H124ZM112 216h136v26H112" {...line} opacity=".5" />
+          <path d="M180 142v26" {...line} opacity=".35" strokeDasharray="6 6" />
+          <rect x="150" y="180" width="60" height="36" rx="4" fill={hl} opacity=".25" />
+          <rect x="150" y="180" width="60" height="36" rx="4" {...mark} />
+          <path d="M180 150v18m-9-9 9 9 9-9" {...mark} />
+          <Tag x={180} y={46} hl={hl} w={140}>Langkah 3 dari 7</Tag>
+        </>
+      )}
+      {scene === "defect" && (
+        <>
+          {/* pelat logam di meja inspeksi, retak las disorot */}
+          <path d="M30 258h300" {...line} opacity=".3" />
+          <path d="M84 118h192v104H84Z" fill="#9aa6b2" opacity=".3" />
+          <path d="M84 118h192v104H84Z" {...line} opacity=".55" />
+          {[[116, 148], [244, 148], [116, 192], [244, 192]].map(([cx, cy]) => (
+            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="9" {...line} opacity=".45" />
+          ))}
+          <path d="m152 210 10-26 12 14 10-30 12 20 10-24" {...mark} />
+          <circle cx="178" cy="184" r="42" {...mark} strokeDasharray="8 7" />
+          <Tag x={178} y={92} hl={hl} w={136}>Retak las 4 mm</Tag>
+        </>
+      )}
+      {scene === "repair" && (
+        <>
+          {/* unit hidrolik dan manometer, titik rembesan disorot */}
+          <path d="M30 258h300" {...line} opacity=".3" />
+          <path d="M100 130h116v92H100ZM88 222h144v14H88M86 152h14v48H86" {...line} opacity=".5" />
+          <path d="M122 130v92M144 130v92M166 130v92M188 130v92" {...line} opacity=".22" />
+          <circle cx="258" cy="168" r="26" {...line} opacity=".5" />
+          <path d="m258 168 14-12" {...line} opacity=".7" />
+          <circle cx="216" cy="206" r="22" fill={hl} opacity=".2" />
+          <circle cx="216" cy="206" r="22" {...mark} strokeDasharray="8 7" />
+          <Tag x={258} y={116} hl={hl} w={96}>142 bar</Tag>
+          <Tag x={140} y={100} hl={hl} w={148}>Seal silinder bocor</Tag>
+        </>
+      )}
+      {scene === "safety" && (
+        <>
+          {/* lorong area kerja: tumpahan oli dan apar terhalang */}
+          <path d="M20 258h320M70 258 110 128h140l40 130" {...line} opacity=".35" />
+          <path d="M276 146h22v46h-22ZM287 146v-8" {...line} opacity=".5" />
+          <path d="M232 212h72v28h-72ZM248 212v28M272 212v28M296 212v28" {...line} opacity=".5" />
+          <rect x="224" y="136" width="92" height="112" rx="10" {...mark} />
+          <Tag x={266} y={122} hl={hl} w={140}>2 · Apar terhalang</Tag>
+          <ellipse cx="128" cy="228" rx="56" ry="20" fill={hl} opacity=".22" />
+          <ellipse cx="128" cy="228" rx="56" ry="20" {...mark} strokeDasharray="8 7" />
+          <Tag x={128} y={184} hl={hl} w={136}>1 · Tumpahan oli</Tag>
+        </>
+      )}
     </svg>
   );
 }

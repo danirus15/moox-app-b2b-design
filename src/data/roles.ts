@@ -16,7 +16,7 @@ export type RoleBoard = {
 export type Feature = {
   slug: string;
   name: string;
-  scene: "sorting" | "verify" | "damage" | "loading" | "picking" | "handover" | "inspect";
+  scene: "sorting" | "verify" | "damage" | "loading" | "picking" | "handover" | "inspect" | "sop" | "defect" | "repair" | "safety";
   tone: Tone;
   /** Kalimat yang diucapkan MOO dan tampil di lensa */
   say: string;
@@ -310,7 +310,195 @@ const EKSPEDISI_ROLES: Role[] = [
   },
 ];
 
-export const ROLES: Partial<Record<ClientId, Role[]>> = { ekspedisi: EKSPEDISI_ROLES };
+const BYD_ROLES: Role[] = [
+  {
+    slug: "production-operator",
+    no: "01",
+    name: "Production Operator",
+    ai: "AI Factory Assistant",
+    desc: "Panduan SOP dan instruksi kerja di lini produksi.",
+    cards: [
+      { title: "Guide Me Step by Step", body: "Follow the SOP of the machine in front of you" },
+      { title: "Today's Work Order", body: "See your production target for this shift" },
+    ],
+    features: [
+      {
+        slug: "ai-sop-guidance",
+        name: "AI SOP Guidance",
+        scene: "sop",
+        tone: "acc",
+        say: "Kamu di langkah 3 dari 7. Kunci die DF-221 dulu, baru tekan Ready.",
+        facts: [["Mesin", "Press Line 2500T (ST-01)"], ["Perintah kerja", "WO-2271"], ["Langkah", "3 dari 7"], ["Suhu oli", "45°C, sesuai"]],
+        action: { label: "Tandai langkah 3 selesai", done: "Langkah 3 tercatat selesai" },
+      },
+    ],
+    flows: [
+      { label: "Panduan SOP", photo: "byd-press", match: /(sop|panduan|langkah|cara)/, q: "Pandu saya menjalankan mesin ini.", a: "Press Line 2500T (ST-01), Stamping Shop Line 1. Kamu di langkah 3 dari 7:\n• Langkah 1: power utama menyala, pemanasan 2 menit, selesai\n• Langkah 2: oli hidrolik 45°C, selesai\n• Langkah 3: kunci die DF-221, lalu tekan Ready\n\nLangkah berikutnya saya tampilkan di lensa setelah kamu konfirmasi." },
+      { label: "Instruksi Kerja", photo: "byd-line", match: /(instruksi|perintah kerja|target|shift)/, q: "Apa perintah kerja saya hari ini?", a: "Shift pagi, Line 1:\n• WO-2271: 420 part side member, 118 selesai\n• WO-2274: 260 part floor panel, belum mulai\n• Target shift: 680 part\n\nSisa waktu 4 jam 20 menit, kecepatan kamu 92% dari target." },
+      { label: "Ganti Die", photo: "byd-hydraulic", match: /(die|ganti|cetakan|setting)/, q: "Bagaimana cara ganti die di mesin ini?", a: "Ganti die DF-221 ke DF-240:\n1. Hentikan stroke, pasang lockout tagout.\n2. Turunkan tekanan hidrolik ke 0 bar.\n3. Tarik die dengan Die Change Cart (ST-05).\n4. Pasang DF-240, kencangkan 8 klem, torsi 180 Nm.\n\nEstimasi 25 menit. Mau saya catat sebagai downtime terencana?" },
+      { label: "Lapor Masalah", photo: "byd-robot", match: /(lapor|masalah|berhenti|error)/, q: "Mesin berhenti, laporkan masalahnya.", a: "Saya catat ST-01 berhenti pukul 09.18 WIB, alarm E-204 (sensor part tidak terbaca).\n• Laporan terkirim ke Maintenance Technician\n• Estimasi respons 10 menit\n\nSambil menunggu, WO-2274 bisa jalan di Press Line 1600T (ST-02)." },
+    ],
+    board: {
+      eyebrow: "Instruksi Kerja",
+      place: "Stamping Shop Line 1",
+      sub: "BYD Subang Plant, shift pagi",
+      total: "Perintah Kerja",
+      statuses: [
+        { id: "jalan", label: "Dikerjakan", tone: "acc" },
+        { id: "antre", label: "Belum Mulai", tone: "warn" },
+        { id: "selesai", label: "Selesai", tone: "ok" },
+      ],
+      tasks: [
+        { id: "p1", title: "WO-2271 Side Member", meta: "ST-01 · 420 part · torsi 180 Nm", note: "118 part selesai, langkah 3 dari 7", status: "jalan" },
+        { id: "p2", title: "WO-2274 Floor Panel", meta: "ST-02 · 260 part", note: "Menunggu ganti die DF-240", status: "antre" },
+        { id: "p3", title: "WO-2279 Roof Panel", meta: "ST-03 · 140 part", note: "Blanking Machine masih idle", status: "antre" },
+        { id: "p4", title: "WO-2268 Door Inner", meta: "ST-01 · 180 part", note: "Selesai 08.40 WIB", status: "selesai" },
+        { id: "p5", title: "Cek awal shift", meta: "Line 1 · 6 titik periksa", note: "Semua sesuai checklist", status: "selesai" },
+      ],
+    },
+  },
+  {
+    slug: "qc-inspector",
+    no: "02",
+    name: "QC Staff",
+    ai: "AI Quality Inspector",
+    desc: "Inspeksi visual dan dokumentasi defect.",
+    cards: [
+      { title: "Inspect This Part", body: "Check the part in front of you for defects" },
+      { title: "Log This Defect", body: "Record the defect with a photo" },
+    ],
+    features: [
+      {
+        slug: "ai-defect-detection",
+        name: "AI Defect Detection",
+        scene: "defect",
+        tone: "bad",
+        say: "Ada retak las 4 mm di sambungan kanan. Standarnya maksimal 2 mm, tandai NG.",
+        facts: [["Part", "Door Panel RH"], ["Batch", "BP-2411"], ["Temuan", "Retak las 4 mm"], ["Standar", "Maks 2 mm"]],
+        action: { label: "Catat defect dan foto", done: "Defect tercatat di laporan QC" },
+      },
+    ],
+    flows: [
+      { label: "Inspeksi Visual", photo: "byd-welding", match: /(inspeksi|periksa|part ini|visual)/, q: "Periksa part ini.", a: "Door Panel RH, batch BP-2411. Saya menemukan 1 defect:\n• Retak las 4 mm di sambungan kanan, standar maks 2 mm\n• Dimensi dan permukaan lain sesuai\n\nRekomendasi: NG, kirim ke rework las." },
+      { label: "Dokumentasi Defect", photo: "byd-robot", match: /(dokumentasi|catat|foto|defect)/, q: "Catat defect ini.", a: "Defect tercatat:\n• Part: Door Panel RH (BP-2411)\n• Jenis: retak las, 4 mm\n• Mesin: Robot Spot Welding #2 (WD-02)\n• Foto dan titik defect tersimpan\n\nLaporan masuk ke dashboard QC dan Welding Shop." },
+      { label: "Tren Defect", photo: "byd-line", match: /(tren|paling sering|statistik|rekap)/, q: "Defect apa yang paling sering hari ini?", a: "Dari 318 part yang diperiksa pagi ini:\n• Retak las: 7 part, semuanya dari WD-02\n• Baret permukaan: 4 part\n• Dimensi di luar toleransi: 2 part\n\nTingkat NG 4,1%, batasnya 2%. WD-02 perlu dicek teknisi." },
+      { label: "Standar Mutu", photo: "byd-press", match: /(standar|toleransi|spesifikasi|acuan)/, q: "Apa standar mutu untuk part ini?", a: "Door Panel RH, dokumen QS-114 rev 3:\n• Panjang las minimal 25 mm per titik\n• Retak permukaan maksimal 2 mm\n• Celah sambungan maksimal 0,8 mm\n• Ketebalan cat 18 sampai 24 mikron\n\nBagian yang relevan saya tampilkan di lensa." },
+    ],
+    board: {
+      eyebrow: "Inspeksi Kualitas",
+      place: "Quality Gate, Assembly Shop",
+      sub: "BYD Subang Plant, 318 part diperiksa",
+      total: "Part Diperiksa",
+      statuses: [
+        { id: "ng", label: "NG", tone: "bad" },
+        { id: "rework", label: "Rework", tone: "warn" },
+        { id: "lolos", label: "Lolos", tone: "ok" },
+      ],
+      tasks: [
+        { id: "q1", title: "Door Panel RH · BP-2411", meta: "WD-02 · Retak las 4 mm", note: "Standar maksimal 2 mm", status: "ng" },
+        { id: "q2", title: "Floor Panel · BP-2406", meta: "ST-02 · Dimensi -1,2 mm", note: "Menunggu keputusan engineering", status: "ng" },
+        { id: "q3", title: "Side Member LH · BP-2408", meta: "ST-01 · Baret permukaan", note: "Bisa dipoles di rework", status: "rework" },
+        { id: "q4", title: "Roof Panel · BP-2403", meta: "PT-02 · Cat 21 mikron", note: "Sesuai standar QS-114", status: "lolos" },
+        { id: "q5", title: "Battery Tray · BP-2399", meta: "AS-01 · Torsi baut 100%", note: "Lolos End-of-Line Tester", status: "lolos" },
+      ],
+    },
+  },
+  {
+    slug: "maintenance-technician",
+    no: "03",
+    name: "Maintenance Technician",
+    ai: "AI Maintenance Copilot",
+    desc: "Troubleshooting dan perawatan mesin.",
+    cards: [
+      { title: "Diagnose This Machine", body: "Find out why this machine stopped" },
+      { title: "Repair Step by Step", body: "Get guided through the repair" },
+    ],
+    features: [
+      {
+        slug: "ai-machine-troubleshooting",
+        name: "AI Machine Troubleshooting",
+        scene: "repair",
+        tone: "warn",
+        say: "Tekanan hidrolik turun ke 142 bar. Seal silinder utama bocor, siapkan seal kit SK-800.",
+        facts: [["Mesin", "Hydraulic Press 800T (ST-04)"], ["Tekanan", "142 bar, normal 160"], ["Dugaan", "Seal silinder utama"], ["Estimasi", "90 menit"]],
+        action: { label: "Mulai perbaikan", done: "Perbaikan ST-04 tercatat dimulai" },
+      },
+    ],
+    flows: [
+      { label: "Diagnosa Mesin", photo: "byd-hydraulic", match: /(diagnosa|kenapa|masalah|rusak)/, q: "Kenapa mesin ini bermasalah?", a: "Hydraulic Press 800T (ST-04):\n• Tekanan turun ke 142 bar, normal 160 bar\n• Oli di tangki berkurang 3 liter sejak kemarin\n• Ada rembesan di silinder utama\n\nDugaan terkuat: seal silinder utama aus. Ganti dengan seal kit SK-800, estimasi 90 menit." },
+      { label: "Langkah Perbaikan", photo: "byd-press", match: /(langkah|perbaikan|ganti seal|cara)/, q: "Pandu langkah perbaikannya.", a: "Ganti seal silinder ST-04:\n1. Lockout tagout, pastikan tekanan 0 bar.\n2. Turunkan ram, ganjal dengan safety block.\n3. Buka 12 baut flange, torsi lepas 210 Nm.\n4. Ganti seal kit SK-800, lumasi dengan oli ISO VG 46.\n5. Isi oli 3 liter, jalankan 5 stroke tanpa beban.\n\nGambar tiap langkah saya tampilkan di lensa." },
+      { label: "Riwayat Servis", photo: "byd-robot", match: /(riwayat|servis|terakhir|history)/, q: "Kapan mesin ini terakhir diservis?", a: "ST-04 terakhir diservis 14 November 2026: ganti filter oli dan kalibrasi pressure sensor.\n• Seal silinder terakhir diganti Februari 2026, 10 bulan lalu\n• Umur pakai seal rata-rata 12 bulan\n\nMasih wajar, tapi saya catat untuk analisa umur pakai." },
+      { label: "Jadwal Perawatan", photo: "byd-line", match: /(jadwal|minggu ini|preventive|berikutnya)/, q: "Apa jadwal perawatan minggu ini?", a: "Ada 3 mesin minggu ini:\n• Hydraulic Press 800T (ST-04): hari ini, ganti seal\n• Laser Welding Cell (WD-03): hari ini, pembersihan lensa\n• Wheel Alignment (AS-03): Kamis, kalibrasi sensor\n\nSuku cadang untuk ketiganya sudah ada di gudang teknik." },
+    ],
+    board: {
+      eyebrow: "Perintah Perawatan",
+      place: "Stamping & Welding Shop",
+      sub: "BYD Subang Plant, shift pagi",
+      total: "Perintah Kerja",
+      statuses: [
+        { id: "segera", label: "Perlu Segera", tone: "bad" },
+        { id: "jadwal", label: "Terjadwal", tone: "warn" },
+        { id: "selesai", label: "Selesai", tone: "ok" },
+      ],
+      tasks: [
+        { id: "m1", title: "Hydraulic Press 800T", meta: "ST-04 · Tekanan 142 bar", note: "Seal silinder utama bocor", status: "segera" },
+        { id: "m2", title: "Laser Welding Cell", meta: "WD-03 · Daya laser turun 8%", note: "Pembersihan lensa hari ini", status: "jadwal" },
+        { id: "m3", title: "Robot Spot Welding #2", meta: "WD-02 · Motor 57°C", note: "Cek gripper, ada keluhan dari QC", status: "jadwal" },
+        { id: "m4", title: "Wheel Alignment", meta: "AS-03 · Kalibrasi sensor", note: "Dijadwalkan Kamis", status: "jadwal" },
+        { id: "m5", title: "Press Line 2500T", meta: "ST-01 · Ganti filter oli", note: "Selesai 07.50 WIB", status: "selesai" },
+      ],
+    },
+  },
+  {
+    slug: "hse-officer",
+    no: "04",
+    name: "HSE Officer",
+    ai: "AI Safety Inspector",
+    desc: "Pemeriksaan keselamatan area kerja.",
+    cards: [
+      { title: "Inspect This Area", body: "Check this work area for safety findings" },
+      { title: "Check PPE Usage", body: "See who is missing protective equipment" },
+    ],
+    features: [
+      {
+        slug: "ai-safety-inspection",
+        name: "AI Safety Inspection",
+        scene: "safety",
+        tone: "warn",
+        say: "Ada 2 temuan di area ini: tumpahan oli di jalur jalan dan APAR tertutup palet.",
+        facts: [["Area", "Stamping Shop"], ["Temuan", "2 titik"], ["Tingkat risiko", "Sedang"], ["Batas tindak", "Hari ini"]],
+        action: { label: "Kirim temuan ke tim area", done: "Temuan terkirim ke tim Stamping Shop" },
+      },
+    ],
+    flows: [
+      { label: "Inspeksi Area", photo: "byd-line", match: /(inspeksi|area|periksa|keliling)/, q: "Inspeksi keselamatan area ini.", a: "Stamping Shop, 2 temuan:\n• Tumpahan oli sepanjang 1,5 m di jalur jalan dekat ST-04\n• APAR nomor 12 tertutup palet part\n\nSisanya sesuai: jalur evakuasi bersih, pagar pengaman mesin terpasang, lampu darurat menyala." },
+      { label: "Cek APD", photo: "team", match: /(apd|ppe|helm|pelindung)/, q: "Cek pemakaian APD di area ini.", a: "9 pekerja terlihat di area:\n• Helm dan sepatu safety: 9 dari 9\n• Kacamata pelindung: 7 dari 9, 2 orang di dekat ST-02 belum pakai\n• Sarung tangan tahan panas di area las: lengkap\n\nMau saya kirim pengingat ke leader Line 2?" },
+      { label: "Potensi Bahaya", photo: "byd-hydraulic", match: /(bahaya|risiko|hazard|aman)/, q: "Apa potensi bahaya di mesin ini?", a: "Hydraulic Press 800T (ST-04) sedang dibuka untuk perbaikan:\n• Masih ada tekanan sisa di akumulator, wajib lockout tagout\n• Oli panas 55°C saat dikuras\n• Ram harus diganjal safety block sebelum masuk kolong\n\nTag sudah terpasang, tapi safety block belum terlihat." },
+      { label: "Laporan K3", photo: "byd-oven", match: /(laporan|rekap|insiden|kecelakaan)/, q: "Buat rekap laporan K3 hari ini.", a: "Rekap sampai 10.30 WIB:\n• Titik periksa: 24, sesuai 20\n• Temuan terbuka: 4, dua di antaranya perlu tindakan hari ini\n• Nyaris celaka: 1, terpeleset dekat ST-04\n• Hari tanpa kecelakaan kerja: 128\n\nLaporan lengkap tersimpan di dashboard HSE." },
+    ],
+    board: {
+      eyebrow: "Inspeksi K3",
+      place: "BYD Subang Plant",
+      sub: "Shift pagi, 24 titik periksa",
+      total: "Titik Periksa",
+      statuses: [
+        { id: "tindak", label: "Perlu Tindakan", tone: "bad" },
+        { id: "pantau", label: "Dipantau", tone: "warn" },
+        { id: "sesuai", label: "Sesuai", tone: "ok" },
+      ],
+      tasks: [
+        { id: "h1", title: "Tumpahan oli", meta: "Stamping Shop · Jalur jalan ST-04", note: "Panjang 1,5 m, risiko terpeleset", status: "tindak" },
+        { id: "h2", title: "APAR nomor 12", meta: "Stamping Shop · Dinding timur", note: "Tertutup palet part", status: "tindak" },
+        { id: "h3", title: "Kacamata pelindung", meta: "Line 2 · 2 dari 9 pekerja", note: "Belum dipakai saat mesin jalan", status: "pantau" },
+        { id: "h4", title: "Safety block ST-04", meta: "Stamping Shop · Perbaikan seal", note: "Belum terlihat terpasang", status: "pantau" },
+        { id: "h5", title: "Jalur evakuasi", meta: "Welding Shop · 3 pintu", note: "Bersih dan tidak terhalang", status: "sesuai" },
+        { id: "h6", title: "Lampu darurat", meta: "Paint Shop · 8 titik", note: "Semua menyala", status: "sesuai" },
+      ],
+    },
+  },
+];
+
+export const ROLES: Partial<Record<ClientId, Role[]>> = { ekspedisi: EKSPEDISI_ROLES, byd: BYD_ROLES };
 
 export const getRoles = (client: ClientId): Role[] => ROLES[client] ?? [];
 export const getRole = (client: ClientId, slug: unknown): Role | undefined => getRoles(client).find((r) => r.slug === slug);
